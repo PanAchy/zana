@@ -12,7 +12,8 @@ function fixture(t: TestContext) {
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const directory = join(home, ".config/zana")
   function run(args: string[], input = "", expected = 0) {
-    const result = spawnSync(process.execPath, [join(import.meta.dirname, "../repos.mts"), ...args], {
+    const helper = join(import.meta.dirname, "../skills/zana-repos/scripts/repos.mts")
+    const result = spawnSync(process.execPath, [helper, ...args], {
       cwd: home, env: { HOME: home }, input, encoding: "utf8", timeout: 5000,
     })
     assert.equal(result.status, expected, result.stderr)
