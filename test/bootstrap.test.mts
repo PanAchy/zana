@@ -1,21 +1,21 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import {
-  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
+  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync,
   symlinkSync, writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { test } from "node:test"
+import { test, type TestContext } from "node:test"
 
-test("preview is inert and rerunning the starter preserves local preferences", (t) => {
+function fixture(t: TestContext) {
   const root = mkdtempSync(join(realpathSync(tmpdir()), "zana-"))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const home = join(root, "home")
-  const project = join(root, "starter")
+  const project = join(root, "starter checkout")
   mkdirSync(home)
   mkdirSync(project)
-  for (const item of ["mise.toml", "defaults"]) {
+  for (const item of ["mise.toml", "defaults", "skills"]) {
     const source = join(import.meta.dirname, "..", item)
     assert.ok(existsSync(source), `missing starter ${item}`)
     cpSync(source, join(project, item), { recursive: true })
@@ -31,6 +31,13 @@ test("preview is inert and rerunning the starter preserves local preferences", (
     },
   })
   run(project, "mise", "trust", "mise.toml")
+  const link = (...args: string[]) =>
+    run(project, "mise", "run", "--skip-tools", "--no-deps", ...args, "link-skills")
+  return { home, project, file, run, link }
+}
+
+test("preview is inert and rerunning the starter preserves local preferences", (t) => {
+  const { home, project, file, run } = fixture(t)
   const seed = (...args: string[]) => run(project, "mise", "bootstrap", "--only", "dotfiles", ...args)
   const targets = [
     ".zprofile", ".zshrc", ".config/starship.toml", ".config/git/ignore",
@@ -63,4 +70,57 @@ test("preview is inert and rerunning the starter preserves local preferences", (
     assert.equal(run(home, "git", "--git-dir", history, "remote"), "")
     assert.equal(run(home, "git", "--git-dir", history, "rev-list", "--all", "--count").trim(), "0")
   }
+})
+
+test("skills work outside the checkout without seeding public preferences", t => {
+  const { project, file, run, link } = fixture(t)
+  const other = file("another project")
+  mkdirSync(other)
+  writeFileSync(file(".zshrc"), "local\n")
+  link("--dry-run")
+  assert.ok(!existsSync(file(".agents")))
+  link()
+  const skills = file(".agents/skills")
+  writeFileSync(join(skills, "other.md"), "mine")
+  link()
+  for (const id of ["zana-setup", "zana-repos"]) {
+    const target = join(skills, id)
+    assert.ok(lstatSync(target).isSymbolicLink())
+    assert.equal(realpathSync(join(target, "SKILL.md")), join(project, "skills", id, "SKILL.md"))
+  }
+  const helper = join(skills, "zana-repos/scripts/repos.mts")
+  assert.deepEqual(JSON.parse(run(other, process.execPath, helper, "list")), [])
+  assert.equal(readFileSync(join(skills, "other.md"), "utf8"), "mine")
+  assert.equal(readFileSync(file(".zshrc"), "utf8"), "local\n")
+  assert.ok(!existsSync(file(".config/mise/config.toml")))
+  assert.ok(!existsSync(file(".zprofile")))
+})
+
+test("a conflicting skill or linked parent stops both links before writing", t => {
+  const { file, link } = fixture(t)
+  const parent = file(".agents/skills")
+  const first = join(parent, "zana-setup")
+  const second = join(parent, "zana-repos")
+  mkdirSync(file("elsewhere"))
+  symlinkSync("elsewhere", file(".agents"))
+  assert.throws(() => link())
+  assert.ok(!existsSync(file("elsewhere/skills")))
+  rmSync(file(".agents"))
+  mkdirSync(parent, { recursive: true })
+  symlinkSync("missing", second)
+  assert.throws(() => link())
+  assert.equal(readlinkSync(second), "missing")
+  assert.ok(!existsSync(first))
+  rmSync(second)
+  symlinkSync(file("elsewhere"), second)
+  assert.throws(() => link())
+  assert.equal(realpathSync(second), file("elsewhere"))
+  assert.ok(!existsSync(first))
+  rmSync(second)
+  mkdirSync(second)
+  writeFileSync(join(second, "SKILL.md"), "local")
+  assert.throws(() => link())
+  assert.equal(readFileSync(join(second, "SKILL.md"), "utf8"), "local")
+  assert.ok(!existsSync(first))
+  assert.ok(!existsSync(join(second, "zana-repos")))
 })

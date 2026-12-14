@@ -6,3 +6,38 @@
 "~/.config/git/ignore" = { source = "defaults/ignore", mode = "copy", create_if_missing = true }
 "~/.config/opencode/cli.json" = { source = "defaults/cli.json", mode = "copy", create_if_missing = true }
 "~/.config/rex/init.lua" = { source = "defaults/init.lua", mode = "copy", create_if_missing = true, variants = [{ os = "macos" }] }
+
+# A mise dotfile symlink would repoint someone else's link without asking.
+[tasks.link-skills]
+description = "Link the two Zana skills without applying the starter profile"
+run = '''
+set -eu
+dest="$HOME/.agents/skills"
+for parent in "$HOME/.agents" "$dest"; do
+  if [ -L "$parent" ] || { [ -e "$parent" ] && [ ! -d "$parent" ]; }; then
+    echo "Expected a real directory: $parent" >&2
+    exit 1
+  fi
+done
+
+for id in zana-setup zana-repos; do
+  src="$MISE_CONFIG_ROOT/skills/$id"
+  target="$dest/$id"
+  if [ ! -f "$src/SKILL.md" ]; then
+    echo "Missing skill: $src/SKILL.md" >&2
+    exit 1
+  fi
+  if [ -L "$target" ] && [ "$target" -ef "$src" ]; then continue; fi
+  if [ -L "$target" ] || [ -e "$target" ]; then
+    echo "Skill already exists elsewhere: $target" >&2
+    exit 1
+  fi
+done
+
+mkdir -p "$dest"
+for id in zana-setup zana-repos; do
+  if [ ! -L "$dest/$id" ]; then
+    ln -s "$MISE_CONFIG_ROOT/skills/$id" "$dest/"
+  fi
+done
+'''

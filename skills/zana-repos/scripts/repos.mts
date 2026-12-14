@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import {
   closeSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync,
 } from "node:fs"
@@ -47,6 +48,27 @@ function inspect(url: string): Repository {
     return part
   }
   return { provider: "azure-devops", organization, project: segment(azure[2]!), repo: segment(azure[3]!), url }
+}
+
+function inspectRemote(folder: string, remote: string): Repository {
+  const invalid = new InputError("Check the remote's configured and effective fetch and push URLs.")
+  function git(args: string[], fallback?: string) {
+    const result = spawnSync("git", args, { cwd: folder, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+    if (fallback && result.status === 1 && !result.stdout && !result.stderr) return fallback
+    if (result.status !== 0) throw invalid
+    return result.stdout.replace(/\n$/, "")
+  }
+
+  // get-url expands rewrites, so even matching fetch and push URLs can hide a redirect.
+  const url = git(["config", "--get-all", `remote.${remote}.url`])
+  const repo = inspect(url)
+  const push = git(["config", "--get-all", `remote.${remote}.pushurl`], url)
+  if (push !== url ||
+    git(["remote", "get-url", "--all", "--", remote]) !== url ||
+    git(["remote", "get-url", "--push", "--all", "--", remote]) !== url) {
+    throw invalid
+  }
+  return repo
 }
 
 function validate(data: unknown): Bookmark[] {
@@ -120,13 +142,14 @@ function add(name: string, url: string): void {
 
 function main([command, ...args]: string[]) {
   if (command === "list" && !args.length) return list()
+  if (command === "remote" && args.length === 2) return inspectRemote(args[0]!, args[1]!)
   if ((command === "inspect" && !args.length) || (command === "add" && args.length === 1)) {
     const url = readFileSync(0, "utf8").replace(/\r?\n$/, "")
     const repo = inspect(url)
     if (command === "add") add(args[0]!, url)
     return repo
   }
-  throw new InputError("Use: node repos.mts inspect | add NAME | list")
+  throw new InputError("Use: node repos.mts inspect | remote FOLDER NAME | add NAME | list")
 }
 
 try {

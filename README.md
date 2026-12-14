@@ -4,9 +4,9 @@ Set up a Mac or Linux development machine with a local coding agent. Start with 
 
 Give an agent with terminal access this prompt:
 
-> Set up this machine with me using https://github.com/PanAchy/zana. Read SETUP.md first. Ask which repositories I want and show me the changes before applying them.
+> Set up this machine with me using https://github.com/PanAchy/zana.
 
-You can also [follow the guide yourself](SETUP.md). No private network or existing OpenCode installation is required.
+**Start with [the setup skill](skills/zana-setup/SKILL.md).** Agents can read that file directly on a fresh machine. It asks which repositories you want and shows you changes before applying them. You can also follow it yourself. No private network or existing OpenCode installation is required.
 
 ## What you get
 
@@ -15,17 +15,20 @@ You can also [follow the guide yourself](SETUP.md). No private network or existi
 - OpenCode terminal preferences with native permission prompts. On Mac, **⌘J** opens Rex's built-in pane search as **Find Task…**. Linux can host a Rex server.
 - Local repository bookmarks. The agent chooses tools per project and asks you to sign in directly when needed.
 
-The starter copies missing files once. Edits stay yours. Optional [private settings sync](SETUP.md#private-settings) uses a separate Git history. Updating this checkout doesn't update your dotfiles.
+The starter copies missing preferences once. Your edits stay local unless you enable [private settings sync](skills/zana-setup/SKILL.md#private-settings) in a separate Git history.
 
-## After setup
+## Use Zana from any project
 
-Ask the agent to use `SETUP.md` again:
+Setup can link [zana-setup](skills/zana-setup/SKILL.md) and [zana-repos](skills/zana-repos/SKILL.md) into `~/.agents/skills/`. OpenCode and other agents that search this directory can then discover them from any project. Try asking:
 
 - “Add this GitHub repo and my existing work checkout.”
 - “Open my app in Rex.”
-- “Check CI on this PR.”
+- “Check CI on this PR using the right account.”
+- “Help me restore my private mise settings.”
 
 Adding a bookmark doesn't clone a project. Opening a project doesn't change its branch or start work. The agent performs these actions using native tools; Zana runs no background agent.
+
+**Already have your own settings?** [Link just the skills](skills/zana-setup/SKILL.md#link-skills) without applying the profile. Keep the reviewed checkout in place: the skills follow changes there, while copied preferences do not.
 
 ## Development
 
@@ -35,4 +38,4 @@ Target platforms: macOS with Homebrew and Debian/Ubuntu with apt. Tests use Git,
 node --test test/*.test.mts
 ```
 
-Tests use temporary homes and synthetic URLs. They exercise real mise file deployment and the repository command without installing tools or accessing any project accounts.
+The [CI workflow](.github/workflows/test.yml) runs the same command on macOS and Ubuntu. Tests use temporary homes and synthetic URLs to exercise real mise deployment, skill links and bookmarks without installing the profile or accessing project accounts.

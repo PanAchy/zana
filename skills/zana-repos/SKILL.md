@@ -20,12 +20,13 @@ Set `helper` to the **absolute** path of [scripts/repos.mts](scripts/repos.mts) 
 
 Handle each repo independently. Resolve a name to a unique verified bookmark or ask for the checkout or clean clone URL. Never guess an organization.
 
-For an existing folder, check `git -C "$folder" rev-parse --show-toplevel`, `git -C "$folder" worktree list` and `git -C "$folder" remote`. Include linked worktrees. Clarify which remote to use if several exist. Capture both effective destinations without logging raw URLs:
+For an existing folder, check `git -C "$folder" rev-parse --show-toplevel`, `git -C "$folder" worktree list` and `git -C "$folder" remote`. Include linked worktrees. Clarify which remote to use if several exist. Before any network access, compare configured and effective fetch and push URLs privately:
 
 ```sh
-git -C "$folder" remote get-url --all "$remote" | node "$helper" inspect
-git -C "$folder" remote get-url --push --all "$remote" | node "$helper" inspect
+node "$helper" remote "$folder" "$remote"
 ```
+
+Use the returned `url` only if it matches the intended project. Stop on failure and clarify with the user. Matching `git remote get-url` results alone can hide a rewrite to the same mirror.
 
 For a supplied or bookmarked URL, compare these **before saving, reading or cloning**. Run from the actual operation's directory. `--get-url` expands Git rewrites without connecting.
 

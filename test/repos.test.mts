@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import {
   existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs"
@@ -11,10 +11,11 @@ function fixture(t: TestContext) {
   const home = mkdtempSync(join(tmpdir(), "bookmarks-"))
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const directory = join(home, ".config/zana")
+  const env = { HOME: home, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" }
   function run(args: string[], input = "", expected = 0) {
     const helper = join(import.meta.dirname, "../skills/zana-repos/scripts/repos.mts")
     const result = spawnSync(process.execPath, [helper, ...args], {
-      cwd: home, env: { HOME: home }, input, encoding: "utf8", timeout: 5000,
+      cwd: home, env, input, encoding: "utf8", timeout: 5000,
     })
     assert.equal(result.status, expected, result.stderr)
     if (expected !== 0) {
@@ -25,11 +26,39 @@ function fixture(t: TestContext) {
     assert.equal(result.stderr, "")
     return JSON.parse(result.stdout)
   }
-  return { directory, file: join(directory, "repos.json"), run }
+  return { home, env, directory, file: join(directory, "repos.json"), run }
 }
 
 const github = "git@github.com:sample/app.git"
 const azure = "https://dev.azure.com/sample/R%20D/_git/app"
+
+test("a checkout must match its configured URLs even if Git rewrites both to one mirror", t => {
+  const { home, env, directory, run } = fixture(t)
+  const checkout = join(home, "my app")
+  mkdirSync(checkout)
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: checkout, env, encoding: "utf8" }).trim()
+  git("init", "-q")
+  git("remote", "add", "origin", github)
+  const remote = ["remote", checkout, "origin"]
+  assert.deepEqual(run(remote), run(["inspect"], github))
+
+  const mirror = "https://github.com/mirror/app"
+  git("config", `url.${mirror}.insteadOf`, github)
+  assert.equal(git("remote", "get-url", "origin"), mirror)
+  assert.equal(git("remote", "get-url", "--push", "origin"), mirror)
+  run(remote, "", 1)
+
+  git("remote", "set-url", "origin", mirror)
+  git("remote", "set-url", "--push", "origin", github)
+  run(remote, "", 1)
+  git("remote", "set-url", "--push", "origin", mirror)
+  assert.equal(run(remote).url, mirror)
+  git("remote", "set-url", "--add", "origin", azure)
+  run(remote, "", 1)
+  git("config", "--replace-all", "remote.origin.url", "https://user:sensitive@github.com/sample/app")
+  run(remote, "", 1)
+  assert.equal(existsSync(directory), false)
+})
 
 test("inspect resolves each provider without creating bookmarks", t => {
   const { directory, run } = fixture(t)
