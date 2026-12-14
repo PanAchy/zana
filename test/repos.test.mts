@@ -53,6 +53,19 @@ test("ambiguous and unsafe origins fail without disclosing the input", t => {
   ]) run(["inspect"], input, 1)
 })
 
+test("web pages and collection-only URLs cannot become bookmarks", t => {
+  const { run } = fixture(t)
+  for (const url of [
+    "https://github.com/orgs/sample", "https://github.com/topics/app",
+    "https://sample.visualstudio.com/DefaultCollection/_git/app",
+  ]) {
+    run(["inspect"], url, 1)
+    run(["add", "App"], url, 1)
+  }
+  assert.deepEqual(run(["list"]), [])
+  assert.equal(run(["inspect"], "https://sample.visualstudio.com/DefaultCollection/R%20D/_git/app").project, "R D")
+})
+
 test("same repo name on different providers, exact retries and conflicting aliases", t => {
   const { file, run } = fixture(t)
   assert.deepEqual(run(["list"]), [])
@@ -96,4 +109,14 @@ test("a linked catalog never redirects a read or write", t => {
   run(["add", "App"], github, 1)
   assert.ok(lstatSync(file).isSymbolicLink())
   assert.equal(readFileSync(`${file}.elsewhere`, "utf8"), "[]")
+})
+
+test("a duplicate JSON member cannot silently replace an earlier bookmark URL", t => {
+  const { directory, file, run } = fixture(t)
+  mkdirSync(directory, { recursive: true })
+  const damaged = `[{"name":"App","url":"${github}","u\\u0072l":"${azure}"}]`
+  writeFileSync(file, damaged)
+  run(["add", "New"], "https://github.com/sample/new", 1)
+  assert.equal(readFileSync(file, "utf8"), damaged)
+  run(["list"], "", 1)
 })

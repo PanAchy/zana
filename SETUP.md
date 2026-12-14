@@ -48,11 +48,19 @@ git -C "$folder" remote get-url --all "$remote" | node "$ZANA/repos.mts" inspect
 git -C "$folder" remote get-url --push --all "$remote" | node "$ZANA/repos.mts" inspect
 ```
 
-Check both command results. Stop on missing, multiple or conflicting destinations; clarify forks, aliases and any URL rewrites before choosing an account or acting. For a supplied **clean clone URL**:
+Check both command results. Stop on missing, multiple or conflicting destinations; clarify forks and aliases before choosing an account or acting. For a supplied **clean clone URL**:
 
 ```sh
 printf '%s\n' "$url" | node "$ZANA/repos.mts" inspect
 ```
+
+Before saving, reading or cloning a URL (including a bookmark), check what Git will actually use **from the directory where the operation will run**. This expands `insteadOf` without connecting:
+
+```sh
+git ls-remote --get-url -- "$url" | node "$ZANA/repos.mts" inspect
+```
+
+Require one success and an exact match to the confirmed URL. Stop on a rewrite, unsupported destination or mismatch; resolve it with the user before proceeding. Recheck fetch and push destinations inside a new checkout.
 
 Use canonical HTTPS without user info, or Git SSH (`git@github.com:owner/repo.git`, `git@ssh.dev.azure.com:v3/org/project/repo`). Azure HTTPS supports `dev.azure.com/org/project/_git/repo` and `org.visualstudio.com/project/_git/repo`, with `%20` for spaces. For unsupported names or hosts, query strings, web links or embedded credentials, ask for a clean supported clone address. Never try another provider on error.
 
@@ -70,27 +78,38 @@ The same name and URL are safe to repeat. Use distinct labels for same-named pro
 Use the inspected destination for each operation. Group sign-in steps by host and account, then verify each repo separately. A settings account doesn't select a project account. Before issues, PRs or CI, recheck the checkout and target; confirm any change to remote state.
 
 - **Git:** From a trusted directory check `git ls-remote --symref "$url" HEAD` for the selected URL. Check status as well as output; an empty repo can lack `HEAD`. Let the user complete any interactive step in a private terminal via their native credential helper or SSH. Never extract a saved password. Read access alone doesn't prove API or push access.
-- **GitHub:** Public reads may need no login. For API access use [GitHub CLI](https://cli.github.com/manual/) on demand (`mise exec gh@latest -- gh …` if needed). Check `gh api --hostname github.com user --jq .login`; offer `gh auth login --hostname github.com --web` if needed. Ask before switching accounts. Verify `gh repo view "$owner/$repo" --json nameWithOwner` on github.com. Target that exact repo for `gh issue`, `gh pr` and `gh pr checks`.
-- **Azure DevOps:** Use the user's approved integration for that organization. If API access is needed and none is configured, offer the [Azure DevOps CLI extension](https://learn.microsoft.com/en-us/azure/devops/cli/get-started). `az extension add --name azure-devops` requires Azure CLI and user consent. Prefer Microsoft sign-in; if required, the user can enter a PAT privately via `az devops login --organization "$orgUrl"`. Use `orgUrl=https://dev.azure.com/ORG` with the inspected organization. Verify `az repos show --organization "$orgUrl" --project "$project" --repository "$repo" --query id`. Scope work items, PRs and pipeline checks explicitly. A repository alone doesn't require Azure resource access.
+- **GitHub:** Public reads may need no login. For API access use [GitHub CLI](https://cli.github.com/manual/) on demand (`mise exec gh@latest -- gh …` if needed). Set `GH_HOST=github.com` for each command. Check `gh api --hostname github.com user --jq .login`; offer `gh auth login --hostname github.com --web` if needed. Ask before switching accounts. Verify `gh repo view "https://github.com/$owner/$repo" --json nameWithOwner`. Pass `--repo "github.com/$owner/$repo"` to issue, PR and check commands.
+- **Azure DevOps:** Use the user's approved integration for that organization. If API access is needed and none is configured, offer the [Azure DevOps CLI extension](https://learn.microsoft.com/en-us/azure/devops/cli/get-started). `az extension add --name azure-devops` requires Azure CLI and user consent. Prefer Microsoft sign-in; if required, the user can enter a PAT privately via `az devops login --organization "$orgUrl"`. Use `orgUrl=https://dev.azure.com/ORG` with the inspected organization. A repository alone doesn't require Azure resource access.
+
+  Confirm the effective Azure DevOps caller in the **same client and organization** before acting. Use its signed-in identity check or its authenticated `GET /_apis/connectionData` (`authenticatedUser` and `authorizedUser`). Ask the user to confirm the intended identity. A stored PAT can take precedence over `az login`; `az account show` or a readable repo alone is insufficient. Stop if identity is uncertain. For the CLI verify `az repos show --organization "$orgUrl" --project "$project" --repository "$repo" --query id`. Scope work items, PRs and pipeline checks explicitly.
 
 ## Open a repository
 
-Only on request, on the intended host, recheck the bookmark, account, current checkout and worktrees. Reuse the exact checkout, including local edits, without pulling, switching branches or installing dependencies. If absent, show `~/repos/<repo>` and clone only that URL into a new path after confirmation. Stop on conflicting names, a partial clone or uncertain identity. Recheck the origin after cloning.
+Only on request, on the intended host, recheck the bookmark, account, [effective Git destinations](#add-a-repository), current checkout and worktrees. Reuse the exact checkout, including local edits, without pulling, switching branches or installing dependencies. If absent, show `~/repos/<repo>` and clone only that URL into a new path after confirmation. Stop on conflicting names, a partial clone or uncertain identity. Recheck the origin after cloning.
 
 With Rex, read `rex skill show` on the target host. Resolve the session's server and the invoking Mac client; don't rely on an inherited pane ID. Inspect `rex -S "$server" ls --json` and `rex -S "$server" session inspect "$session" --json`. For candidate terminal blocks, check the process working directory (`cwd`) against the verified checkout. Use the actual block ID from the session; keep other process details private.
 
 ```sh
 rex -S "$server" api call -s "$session" com.superlogical.terminal.process \
   "{\"block_id\":\"$block\",\"args\":{}}"
+rex -S "$server" api call -s "$session" com.superlogical.terminal.program_status \
+  "{\"block_id\":\"$block\",\"args\":{}}"
 ```
 
-Reuse the verified session on repeat. A label alone isn't proof. For a missing workspace, create one idle tab:
+Match the OpenCode process, its directory, the `opencode` status record and the containing window ID. A shell in the same directory isn't a match. Reuse the verified workspace on repeat. Ask on ambiguous matches or an existing workspace without a known entry tab. For a missing workspace, create one idle tab:
 
 ```sh
 rex -S "$server" new "$name" --cwd "$checkout" --shell=none --json -- "$opencode"
 ```
 
-Use the absolute OpenCode executable on that host. Save the returned session ID, verify its window and working directory, then select it with `rex -S "$server" -C "$client" do session.select session_id="$session"`. Stop on ambiguity. Never type into an existing program. Without an attached Rex client, report the verified path and offer a fresh terminal there. Opening doesn't consult project markers or start a task.
+Use the absolute OpenCode executable on that host. Keep `session_id` and the initial window and block IDs. Verify the new tab as above. To show a verified tab, send the exact IDs to the invoking Mac:
+
+```sh
+rex -S "$server" api call client.perform \
+  "{\"client_id\":\"$client\",\"action\":\"session.select\",\"args\":{\"session_id\":\"$session\",\"window_id\":\"$window\"}}"
+```
+
+Require `performed_by` to match the client ID. If Remote Control is unavailable, report that restriction. An acknowledgment alone doesn't prove visible focus. Never type into an existing program. Without an attached Rex client, report the verified path and offer a fresh terminal there. Opening doesn't consult project markers or start a task.
 
 ## Private settings
 

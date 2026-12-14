@@ -14,6 +14,11 @@ type Bookmark = { name: string; url: string }
 const config = join(homedir(), ".config")
 const directory = join(config, "zana")
 const file = join(directory, "repos.json")
+const githubPages = new Set([
+  "account", "apps", "collections", "enterprises", "explore", "features", "issues",
+  "login", "marketplace", "notifications", "organizations", "orgs", "pulls",
+  "search", "settings", "sponsors", "topics", "users",
+])
 
 function inspect(url: string): Repository {
   const invalid = new InputError("Provide one credential-free GitHub or Azure DevOps clone URL on stdin.")
@@ -23,13 +28,14 @@ function inspect(url: string): Repository {
   if (github) {
     const owner = github[1]!
     const repo = github[2]!.replace(/\.git$/, "")
+    if (githubPages.has(owner.toLowerCase())) throw invalid
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(owner) || !repo || repo === "." || repo === "..") throw invalid
     return { provider: "github", owner, repo, url }
   }
 
   const azure =
     /^https:\/\/dev\.azure\.com\/([^/]+)\/([^/]+)\/_git\/([^/]+)\/?$/i.exec(url) ??
-    /^https:\/\/([^.]+)\.visualstudio\.com\/(?:DefaultCollection\/)?([^/]+)\/_git\/([^/]+)\/?$/i.exec(url) ??
+    /^https:\/\/([^.]+)\.visualstudio\.com\/(?:DefaultCollection\/)?(?!DefaultCollection\/)([^/]+)\/_git\/([^/]+)\/?$/i.exec(url) ??
     /^(?:git@ssh\.dev\.azure\.com:|ssh:\/\/git@ssh\.dev\.azure\.com\/)v3\/([^/]+)\/([^/]+)\/([^/]+)\/?$/i.exec(url)
   if (!azure) throw invalid
   const organization = azure[1]!
@@ -82,7 +88,13 @@ function list(): Bookmark[] {
   const stat = lstatSync(file, { throwIfNoEntry: false })
   if (!stat) return []
   if (!stat.isFile() || stat.nlink !== 1) throw new InputError("Expected an unlinked regular bookmark file.")
-  return validate(JSON.parse(readFileSync(file, "utf8")))
+  const raw = readFileSync(file, "utf8")
+  const entries = validate(JSON.parse(raw))
+  // JSON.parse collapses repeated keys. In this flat schema only keys can end in `":`.
+  if ((raw.match(/"\s*:/g)?.length ?? 0) !== entries.length * 2) {
+    throw new InputError("Duplicate bookmark fields. Repair the catalog before saving.")
+  }
+  return entries
 }
 
 function add(name: string, url: string): void {
