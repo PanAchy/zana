@@ -13,7 +13,7 @@ function fixture(t: TestContext) {
   const directory = join(home, ".config/zana")
   const env = { HOME: home, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" }
   function run(args: string[], input = "", expected = 0) {
-    const helper = join(import.meta.dirname, "../skills/zana-repos/scripts/repos.mts")
+    const helper = join(import.meta.dirname, "../skills/zana/scripts/repos.mts")
     const result = spawnSync(process.execPath, [helper, ...args], {
       cwd: home, env, input, encoding: "utf8", timeout: 5000,
     })

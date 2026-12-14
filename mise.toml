@@ -9,22 +9,28 @@
 
 # A mise dotfile symlink would repoint someone else's link without asking.
 [tasks.link-skills]
-description = "Link the two Zana skills without applying the starter profile"
+description = "Link the checkout's skills without applying the starter profile"
 run = '''
 set -eu
+root="$MISE_CONFIG_ROOT/skills"
 dest="$HOME/.agents/skills"
-for parent in "$HOME/.agents" "$dest"; do
+for parent in "$root" "$HOME/.agents" "$dest"; do
   if [ -L "$parent" ] || { [ -e "$parent" ] && [ ! -d "$parent" ]; }; then
     echo "Expected a real directory: $parent" >&2
     exit 1
   fi
 done
 
-for id in zana-setup zana-repos; do
-  src="$MISE_CONFIG_ROOT/skills/$id"
-  target="$dest/$id"
-  if [ ! -f "$src/SKILL.md" ]; then
-    echo "Missing skill: $src/SKILL.md" >&2
+set --
+for src in "$root"/*; do
+  [ -d "$src" ] || continue
+  if [ -L "$src" ] || [ -L "$src/SKILL.md" ] || [ ! -f "$src/SKILL.md" ]; then
+    echo "Expected a local skill directory and SKILL.md: $src" >&2
+    exit 1
+  fi
+  target="$dest/${src##*/}"
+  if [ -e "$target.md" ] || [ -L "$target.md" ]; then
+    echo "Skill already exists: $target.md" >&2
     exit 1
   fi
   if [ -L "$target" ] && [ "$target" -ef "$src" ]; then continue; fi
@@ -32,12 +38,12 @@ for id in zana-setup zana-repos; do
     echo "Skill already exists elsewhere: $target" >&2
     exit 1
   fi
+  set -- "$@" "$src"
 done
 
+[ "$#" -gt 0 ] || exit 0
 mkdir -p "$dest"
-for id in zana-setup zana-repos; do
-  if [ ! -L "$dest/$id" ]; then
-    ln -s "$MISE_CONFIG_ROOT/skills/$id" "$dest/"
-  fi
+for src do
+  ln -s "$src" "$dest/"
 done
 '''

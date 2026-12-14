@@ -6,20 +6,20 @@ Give an agent with terminal access this prompt:
 
 > Set up this machine with me using https://github.com/PanAchy/zana.
 
-**Start with [the setup skill](skills/zana-setup/SKILL.md).** Agents can read that file directly on a fresh machine. It asks which repositories you want and shows you changes before applying them. You can also follow it yourself. No private network or existing OpenCode installation is required.
+**Start with [the Zana skill](skills/zana/SKILL.md).** You or your agent can follow its [setup instructions](skills/zana/references/setup.md) directly on a fresh machine. Choose your repositories or just the tools, then review the proposed changes. No private network or existing OpenCode installation is required.
 
 ## What you get
 
-- [mise](https://mise.jdx.dev/bootstrap.html) manages [the tool list](defaults/config.toml), including Node LTS, Python 3 and OpenCode. Global tools update automatically; project pins still apply.
-- Zsh with completions, suggestions, syntax highlighting, fuzzy search and a two-line Starship prompt. Put machine-specific additions in `~/.zshrc.local`.
-- OpenCode terminal preferences with native permission prompts. On Mac, **⌘J** opens Rex's built-in pane search as **Find Task…**. Linux can host a Rex server.
+- [mise](https://mise.jdx.dev/bootstrap.html) manages [tools, packages and updates](defaults/config.toml). Project pins still apply.
+- [Zsh](defaults/zshrc) with completions, fuzzy search and a Starship prompt. Put machine-specific additions in `~/.zshrc.local`.
+- OpenCode terminal preferences with native permission prompts. On Mac, use the [Rex shortcut](defaults/init.lua) to find a task. Linux can host a Rex server.
 - Local repository bookmarks. The agent chooses tools per project and asks you to sign in directly when needed.
 
-The starter copies missing preferences once. Your edits stay local unless you enable [private settings sync](skills/zana-setup/SKILL.md#private-settings) in a separate Git history.
+The starter copies [missing preferences](mise.toml) once. Your edits stay local unless you enable [private settings sync](skills/zana/references/sync.md) in a separate Git history.
 
 ## Use Zana from any project
 
-Setup can link [zana-setup](skills/zana-setup/SKILL.md) and [zana-repos](skills/zana-repos/SKILL.md) into `~/.agents/skills/`. OpenCode and other agents that search this directory can then discover them from any project. Try asking:
+Setup can link the [bundled skills](skills/) into `~/.agents/skills/`. OpenCode and other agents that search this directory can then discover them from any project. Try asking:
 
 - “Add this GitHub repo and my existing work checkout.”
 - “Open my app in Rex.”
@@ -28,7 +28,7 @@ Setup can link [zana-setup](skills/zana-setup/SKILL.md) and [zana-repos](skills/
 
 Adding a bookmark doesn't clone a project. Opening a project doesn't change its branch or start work. The agent performs these actions using native tools; Zana runs no background agent.
 
-**Already have your own settings?** [Link just the skills](skills/zana-setup/SKILL.md#link-skills) without applying the profile. Keep the reviewed checkout in place: the skills follow changes there, while copied preferences do not.
+**Already have your own settings?** [Link just the skills](skills/zana/references/setup.md#link-skills) without applying the profile. Keep the reviewed checkout in place: existing links follow changes there. Rerun linking to pick up new skills.
 
 ## Development
 

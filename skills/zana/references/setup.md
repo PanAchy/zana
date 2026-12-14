@@ -1,0 +1,57 @@
+# Set up a machine
+
+For a new setup ask **Which repositories would you like to start with?** Accept names, links, folders or “just the tools.” Use answers already given. For skills only, run preflight and go straight to [link skills](#link-skills).
+
+## Preflight
+
+1. Check OS, architecture, shell, Git and [mise](https://mise.jdx.dev/installing-mise.html). Ask before installing missing prerequisites using official instructions. Preserve the login shell.
+2. From home check `mise --version`, `mise config ls` and `mise dot status`. Resolve custom XDG, mise or Zsh paths, linked parents, unexpected hooks, services or unrelated history before proceeding.
+3. For a profile, ask about private settings history **before writing defaults**. If it exists, [restore it](sync.md#restore) instead of seeding.
+4. For public defaults or skill links, locate the stable checkout. Resolve the real path of the installed `skills/zana/SKILL.md` to find its root. Otherwise reuse a verified checkout without pulling, or ask before cloning `https://github.com/PanAchy/zana.git` into an unused `~/repos/zana`. Check for Git URL rewrites first. Verify the origin, clean tree and revision. Keep that absolute root as `ZANA` throughout.
+5. Inspect `$ZANA/mise.toml` and the files it uses for this request. Show the intended changes. Ask before running `mise trust mise.toml` in the checkout. Check merged global and ancestor configuration for unexpected tasks or side effects.
+
+## Seed public defaults
+
+Use the applicable dotfile mappings and their source files to identify destinations, packages, tools, updates and bootstrap actions. Show these changes to the user. Resolve platform prerequisites where the package declarations don't apply. Check `git config --get core.excludesFile` and resolve custom LFS filters before changing global Git behavior.
+
+Compare targets including symlinks. Report missing, identical or different paths without printing private contents. A create-if-missing preview can silently skip differences. Pause on conflicts; agree on backups and manual merges outside shared history. Never force replacement.
+
+Run commands separately and stop on failure. In the checkout:
+
+```sh
+mise bootstrap --only dotfiles --dry-run
+```
+
+Check the preview against the mappings. A warning about an untrusted, **not yet present** global config can occur on first preview; inspect its source and recheck after copying. Investigate other warnings. After approval:
+
+```sh
+mise bootstrap --only dotfiles
+cd "$HOME"
+mise config ls
+mise bootstrap --dry-run
+```
+
+Review the effective changes with the user. Even previews may need package metadata from the network. After approval run `mise bootstrap` from home. Leave administrator prompts to the user. On interruption inspect completed steps and retry only the affected phase with `--only`.
+
+## Verify the profile
+
+From a fresh login shell, check `mise doctor`, `mise ls --current` and the configured tools and shell features against the effective profile. Check Git filters and ignore path if applicable. Offer a Nerd Font for missing prompt glyphs. For [OpenCode sign-in](https://opencode.ai/docs/providers), let the user verify `/connect` and `/models` in the client.
+
+Offer [Rex for Mac](https://www.superlogical.com/rex/docs/installation) or its [Linux server](https://www.superlogical.com/rex/docs/linux/installation) separately. Follow the vendor instructions with approval. Verify Superlogical Rex with `rex version`. On Mac run `rex --autostart=false config check`; with permission reload the correct local server and test the binding in the active configuration.
+
+Offer [skill links](#link-skills). For requested projects, continue to [repositories](repositories.md#verify-the-destination) even if links are declined. Defer inaccessible projects individually. Skip projects for tools only.
+
+## Link skills
+
+Start with [preflight](#preflight) if needed. Inspect the packages in `$ZANA/skills/` and compare their names with `~/.agents/skills/` on this host. Show the proposed links. Keep them outside settings sync. Moving the checkout breaks them; edits and updates there affect active skills.
+
+On upgrade, check `zana-setup` and `zana-repos` with `readlink`, including dangling links. Report obsolete links pointing into this checkout for separately approved cleanup. Preserve foreign entries. Check for name conflicts in other skill sources too: the client may select just one definition.
+
+```sh
+cd "$ZANA"
+mise run --skip-tools --no-deps --dry-run link-skills
+```
+
+The preview shows the task without executing its checks. After approval run `mise run --skip-tools --no-deps link-skills`. On conflict leave the existing entry in place and resolve it with the user before retrying.
+
+Verify each link resolves to its reviewed directory and `SKILL.md` is readable. Check the **source paths** selected by a fresh client in an unrelated project. If they differ, check the host and [discovery precedence](https://opencode.ai/docs/skills/#precedence). Keep active sessions running.
