@@ -1,0 +1,25 @@
+{
+  "skills": {
+    "grilling": {
+      "commit": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
+      "installedAt": "2026-12-14T21:18:39.502Z",
+      "skillFolderHash": "cc8ff87b358cf0330007c7538574bc274154869a",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-14T21:18:39.502Z"
+    },
+    "show-me": {
+      "commit": "4d69d20f6e9b57b4fcf0d501ccfb1be961f0f329",
+      "installedAt": "2026-12-14T21:18:39.533Z",
+      "skillFolderHash": "362200ac2fb3c17b765049444e88de73767e6d08",
+      "skillPath": "plugins/show-me/skills/show-me/SKILL.md",
+      "source": "humanlayer/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/humanlayer/skills.git",
+      "updatedAt": "2026-12-14T21:18:39.533Z"
+    }
+  },
+  "version": 3
+}

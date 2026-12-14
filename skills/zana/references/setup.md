@@ -6,9 +6,12 @@ For a new setup ask **Which repositories would you like to start with?** Accept 
 
 1. Check OS, architecture, shell, Git and [mise](https://mise.jdx.dev/installing-mise.html). Ask before installing missing prerequisites using official instructions. Preserve the login shell.
 2. From home check `mise --version`, `mise config ls` and `mise dot status`. Resolve custom XDG, mise or Zsh paths, linked parents, unexpected hooks, services or unrelated history before proceeding.
-3. For a profile, ask about private settings history **before writing defaults**. If it exists, [restore it](sync.md#restore) instead of seeding.
-4. For public defaults or skill links, locate the stable checkout. Resolve the real path of the installed `skills/zana/SKILL.md` to find its root. Otherwise reuse a verified checkout without pulling, or ask before cloning `https://github.com/PanAchy/zana.git` into an unused `~/repos/zana`. Check for Git URL rewrites first. Verify the origin, clean tree and revision. Keep that absolute root as `ZANA` throughout.
-5. Inspect `$ZANA/mise.toml` and the files it uses for this request. Show the intended changes. Ask before running `mise trust mise.toml` in the checkout. Check merged global and ancestor configuration for unexpected tasks or side effects.
+3. For a profile, ask about private settings history **before writing defaults**. If it exists, continue with [restore](sync.md#restore) instead of seeding.
+4. For public defaults or skill links, [locate the checkout](#locate-the-checkout). Inspect `$ZANA/mise.toml` and the files it uses for this request. Show the intended changes. Ask before running `mise trust mise.toml` in the checkout. Check merged global and ancestor configuration for unexpected tasks or side effects.
+
+## Locate the checkout
+
+Resolve the real path of the installed `skills/zana/SKILL.md` to find the checkout root. Otherwise reuse a verified checkout without pulling, or ask before cloning `https://github.com/PanAchy/zana.git` into an unused `~/repos/zana`. Check for Git URL rewrites first. Verify the origin, clean tree and revision. Keep that absolute root as `ZANA` and return to the requesting step. Using the repository helper alone requires neither mise trust nor skill links.
 
 ## Seed public defaults
 
@@ -35,7 +38,7 @@ Review the effective changes with the user. Even previews may need package metad
 
 ## Verify the profile
 
-From a fresh login shell, check `mise doctor`, `mise ls --current` and the configured tools and shell features against the effective profile. Check Git filters and ignore path if applicable. Offer a Nerd Font for missing prompt glyphs. For [OpenCode sign-in](https://opencode.ai/docs/providers), let the user verify `/connect` and `/models` in the client.
+Start a fresh interactive login session of the shell the profile configures (e.g. `zsh -il` for Zsh even when the login shell is Bash). Check `mise doctor`, `mise ls --current` and the configured tools and shell features against the effective profile. Check Git filters and ignore path if applicable. Offer a Nerd Font for missing prompt glyphs. For [OpenCode sign-in](https://opencode.ai/docs/providers), let the user verify `/connect` and `/models` in the client.
 
 Offer [Rex for Mac](https://www.superlogical.com/rex/docs/installation) or its [Linux server](https://www.superlogical.com/rex/docs/linux/installation) separately. Follow the vendor instructions with approval. Verify Superlogical Rex with `rex version`. On Mac run `rex --autostart=false config check`; with permission reload the correct local server and test the binding in the active configuration.
 
@@ -43,7 +46,7 @@ Offer [skill links](#link-skills). For requested projects, continue to [reposito
 
 ## Link skills
 
-Start with [preflight](#preflight) if needed. Inspect the packages in `$ZANA/skills/` and compare their names with `~/.agents/skills/` on this host. Show the proposed links. Keep them outside settings sync. Moving the checkout breaks them; edits and updates there affect active skills.
+Start with [preflight](#preflight) for skills only if the checkout hasn't been reviewed and trusted. Inspect the packages in `$ZANA/skills/` and compare their names with `~/.agents/skills/` on this host. Show the proposed links. Moving the checkout breaks them; edits and updates there affect active skills.
 
 On upgrade, check `zana-setup` and `zana-repos` with `readlink`, including dangling links. Report obsolete links pointing into this checkout for separately approved cleanup. Preserve foreign entries. Check for name conflicts in other skill sources too: the client may select just one definition.
 

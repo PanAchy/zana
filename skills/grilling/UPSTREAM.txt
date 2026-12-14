@@ -1,0 +1,10 @@
+upstream=https://github.com/mattpocock/skills.git
+source_path=skills/productivity/grilling
+license=MIT
+license_notice=LICENSE
+synced_sha=b2fb44151ea2afdfc7a15b5928eff495285e2dc4
+synced_on=2026-12-07
+source_files_imported=SKILL.md
+source_files_excluded=agents/openai.yaml
+note=Imported instructions adapted for OpenCode: replace inline question formatting and yes-based recommendations with one native question tool call per frontier round, including recommended options and final shared-understanding confirmation. Preserve the design-tree interview, dependency ordering and fact-finding behavior. Excludes agents/openai.yaml host metadata. Bundles the upstream root MIT LICENSE unchanged.
+update_note=Removes the retired instruction to run independent questions while fact-finding is still in flight. Advertises the interview for plans with interdependent unresolved decisions. Preserves fresh-context fact-finding, native question-tool rounds, and final confirmation. Upstream inventory and MIT license are unchanged.

@@ -14,7 +14,11 @@ run = '''
 set -eu
 root="$MISE_CONFIG_ROOT/skills"
 dest="$HOME/.agents/skills"
-for parent in "$root" "$HOME/.agents" "$dest"; do
+if [ ! -d "$root" ] || [ -L "$root" ]; then
+  echo "Expected a local skills directory: $root" >&2
+  exit 1
+fi
+for parent in "$HOME/.agents" "$dest"; do
   if [ -L "$parent" ] || { [ -e "$parent" ] && [ ! -d "$parent" ]; }; then
     echo "Expected a real directory: $parent" >&2
     exit 1
@@ -23,9 +27,13 @@ done
 
 set --
 for src in "$root"/*; do
+  if [ -L "$src" ]; then
+    echo "Expected a local skill directory: $src" >&2
+    exit 1
+  fi
   [ -d "$src" ] || continue
-  if [ -L "$src" ] || [ -L "$src/SKILL.md" ] || [ ! -f "$src/SKILL.md" ]; then
-    echo "Expected a local skill directory and SKILL.md: $src" >&2
+  if [ -L "$src/SKILL.md" ] || [ ! -f "$src/SKILL.md" ]; then
+    echo "Expected a local SKILL.md: $src" >&2
     exit 1
   fi
   target="$dest/${src##*/}"

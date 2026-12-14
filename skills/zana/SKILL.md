@@ -7,7 +7,7 @@ description: Use when the user wants to set up or troubleshoot a Mac or Linux de
 
 Run commands on the confirmed target host. The user handles account selection, secrets and MFA privately in their terminal or browser.
 
-For repositories, set `helper` to the absolute path of [scripts/repos.mts](scripts/repos.mts) beside this file. Use Node 24+ LTS from the directory where Git will operate.
+For repositories, set `helper` to the absolute path of [scripts/repos.mts](scripts/repos.mts) beside this file. If reading online, [locate the checkout](references/setup.md#locate-the-checkout) and use its local skill. Check for Node 24+ LTS and ask before installing it if missing. Run from the directory where Git will operate.
 
 | Request | Start here |
 | --- | --- |

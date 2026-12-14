@@ -143,11 +143,20 @@ test("a late conflict or linked parent stops the whole batch before writing", t 
   assert.ok(!existsSync(join(second, "zana")))
 })
 
-test("a package linked outside the checkout cannot supply a default", t => {
+test("missing skill sources cannot pass as a successful install", t => {
   const { project, file, link } = fixture(t)
+  rmSync(join(project, "skills"), { recursive: true })
+  assert.throws(() => link())
+  assert.ok(!existsSync(file(".agents")))
+})
+
+test("a dangling or external package stops linking before any writes", t => {
+  const { project, file, link } = fixture(t)
+  symlinkSync(file("elsewhere"), join(project, "skills/zzz"))
+  assert.throws(() => link())
+  assert.ok(!existsSync(file(".agents")))
   mkdirSync(file("elsewhere"))
   writeFileSync(file("elsewhere/SKILL.md"), "unreviewed")
-  symlinkSync(file("elsewhere"), join(project, "skills/zzz"))
   assert.throws(() => link())
   assert.ok(!existsSync(file(".agents")))
 })
