@@ -1,0 +1,39 @@
+typeset -U path PATH fpath FPATH
+path=("$HOME/.local/bin" $path)
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
+
+fpath=("${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions" $fpath)
+[[ -d "$HOME/.docker/completions" ]] && fpath=("$HOME/.docker/completions" $fpath)
+autoload -Uz compinit
+zmodload zsh/complist
+compinit
+zstyle ':completion:*' menu select
+
+if (( $+commands[fzf] )); then
+  FZF_CTRL_T_COMMAND= FZF_CTRL_R_COMMAND= FZF_ALT_C_COMMAND= source <(fzf --zsh)
+fi
+if (( $+commands[lsd] )); then
+  alias ls='lsd -la'
+fi
+
+mkcd() {
+  (( $# == 1 )) || { print -u2 'usage: mkcd directory'; return 2; }
+  mkdir -p -- "$1" && cd -- "$1"
+}
+
+[[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
+if (( $+commands[starship] )); then
+  eval "$(starship init zsh)"
+fi
+
+[[ -n $REX_BIN_DIR ]] && path=("$REX_BIN_DIR" $path)
+zsh_share="${HOMEBREW_PREFIX:-/usr}/share"
+if [[ -r "$zsh_share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+  source "$zsh_share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+fi
+if [[ -r "$zsh_share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
+  source "$zsh_share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+fi
+unset zsh_share

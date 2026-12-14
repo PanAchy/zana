@@ -1,0 +1,8 @@
+[dotfiles]
+"~/.config/mise/config.toml" = { source = "defaults/config.toml", mode = "copy", create_if_missing = true }
+"~/.zprofile" = { source = "defaults/zprofile", mode = "copy", create_if_missing = true }
+"~/.zshrc" = { source = "defaults/zshrc", mode = "copy", create_if_missing = true }
+"~/.config/starship.toml" = { source = "defaults/starship.toml", mode = "copy", create_if_missing = true }
+"~/.config/git/ignore" = { source = "defaults/ignore", mode = "copy", create_if_missing = true }
+"~/.config/opencode/cli.json" = { source = "defaults/cli.json", mode = "copy", create_if_missing = true }
+"~/.config/rex/init.lua" = { source = "defaults/init.lua", mode = "copy", create_if_missing = true, variants = [{ os = "macos" }] }
