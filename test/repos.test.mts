@@ -1,0 +1,99 @@
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import {
+  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { test, type TestContext } from "node:test"
+
+function fixture(t: TestContext) {
+  const home = mkdtempSync(join(tmpdir(), "bookmarks-"))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const directory = join(home, ".config/zana")
+  function run(args: string[], input = "", expected = 0) {
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, "../repos.mts"), ...args], {
+      cwd: home, env: { HOME: home }, input, encoding: "utf8", timeout: 5000,
+    })
+    assert.equal(result.status, expected, result.stderr)
+    if (expected !== 0) {
+      assert.equal(result.stdout, "")
+      assert.doesNotMatch(result.stderr, /sensitive|at file:|MODULE_NOT_FOUND|Use: node/)
+      return
+    }
+    assert.equal(result.stderr, "")
+    return JSON.parse(result.stdout)
+  }
+  return { directory, file: join(directory, "repos.json"), run }
+}
+
+const github = "git@github.com:sample/app.git"
+const azure = "https://dev.azure.com/sample/R%20D/_git/app"
+
+test("inspect resolves each provider without creating bookmarks", t => {
+  const { directory, run } = fixture(t)
+  for (const url of [github, "https://github.com/sample/app", "ssh://git@github.com/sample/app.git"]) {
+    assert.deepEqual(run(["inspect"], `${url}\n`), { provider: "github", owner: "sample", repo: "app", url })
+  }
+  for (const url of [azure, "https://sample.visualstudio.com/R%20D/_git/app", "git@ssh.dev.azure.com:v3/sample/R%20D/app"]) {
+    assert.deepEqual(run(["inspect"], url), {
+      provider: "azure-devops", organization: "sample", project: "R D", repo: "app", url,
+    })
+  }
+  assert.equal(existsSync(directory), false)
+})
+
+test("ambiguous and unsafe origins fail without disclosing the input", t => {
+  const { run } = fixture(t)
+  for (const input of [
+    "", "https://github.com/sample", "https://github.com.invalid/sample/app",
+    "https://user:sensitive@github.com/sample/app", `${github}?sensitive`, `${azure}#sensitive`,
+    `${github}\n${azure}`, "https://dev.azure.com/x/%2e%2e/_git/sample",
+    "https://dev.azure.com/x/test/_git/app%2Fother", "git@ssh.dev.azure.com:v3/x/test/%0Asensitive",
+  ]) run(["inspect"], input, 1)
+})
+
+test("same repo name on different providers, exact retries and conflicting aliases", t => {
+  const { file, run } = fixture(t)
+  assert.deepEqual(run(["list"]), [])
+  assert.equal(existsSync(file), false)
+  run(["add", "App"], github)
+  run(["add", "Other app"], azure)
+  const saved = readFileSync(file)
+  assert.deepEqual(run(["list"]), [{ name: "App", url: github }, { name: "Other app", url: azure }])
+  assert.equal(lstatSync(file).mode & 0o777, 0o600)
+  run(["add", "App"], github)
+  run(["add", "app"], "https://github.com/sample/another", 1)
+  run(["add", "Another"], "https://github.com/Sample/app", 1)
+  run(["add", "Other"], "git@ssh.dev.azure.com:v3/sample/R%20D/app", 1)
+  run(["add", "Bad"], "https://sensitive@github.com/sample/app", 1)
+  assert.deepEqual(readFileSync(file), saved)
+})
+
+test("a competing writer or invalid catalog stops a save without losing data", t => {
+  const { file, run } = fixture(t)
+  run(["add", "App"], github)
+  const saved = readFileSync(file)
+  writeFileSync(`${file}.pending`, "other writer")
+  run(["add", "Other"], azure, 1)
+  assert.equal(readFileSync(`${file}.pending`, "utf8"), "other writer")
+  assert.deepEqual(readFileSync(file), saved)
+  rmSync(`${file}.pending`)
+  for (const invalid of ["[", "{}", '[{"name":"Bad","url":"sensitive"}]']) {
+    writeFileSync(file, invalid)
+    run(["list"], "", 1)
+    run(["add", "Other"], azure, 1)
+    assert.equal(readFileSync(file, "utf8"), invalid)
+  }
+})
+
+test("a linked catalog never redirects a read or write", t => {
+  const { directory, file, run } = fixture(t)
+  mkdirSync(directory, { recursive: true })
+  writeFileSync(`${file}.elsewhere`, "[]")
+  symlinkSync(`${file}.elsewhere`, file)
+  run(["list"], "", 1)
+  run(["add", "App"], github, 1)
+  assert.ok(lstatSync(file).isSymbolicLink())
+  assert.equal(readFileSync(`${file}.elsewhere`, "utf8"), "[]")
+})
