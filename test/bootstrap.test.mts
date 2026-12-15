@@ -42,14 +42,12 @@ test("preview is inert and rerunning the starter preserves local preferences", (
   const targets = [
     ".zprofile", ".zshrc", ".bash_profile", ".bashrc", ".config/starship.toml",
     ".config/git/ignore", ".config/git/config", ".config/opencode/cli.json",
-    ".config/mise/config.toml",
+    ".config/mise/config.toml", ".config/rex/init.lua",
   ]
-  const rex = file(".config/rex/init.lua")
   seed("--dry-run")
-  assert.ok(!existsSync(rex) && targets.every(path => !existsSync(file(path))))
+  assert.ok(targets.every(path => !existsSync(file(path))))
   seed()
   for (const path of targets) assert.ok(lstatSync(file(path)).isFile(), path)
-  assert.equal(existsSync(rex), process.platform === "darwin")
   assert.equal(existsSync(file(".config/zana/snippets/macos-profile.zsh")), process.platform === "darwin")
   assert.equal(existsSync(file(".config/zana/snippets/flyline.bash")), process.platform === "linux")
   const [global] = JSON.parse(run(home, "mise", "config", "ls", "--json"))
@@ -69,11 +67,13 @@ test("preview is inert and rerunning the starter preserves local preferences", (
   run(home, "mise", "bootstrap", "--dry-run", "--skip", "packages,tools")
 
   writeFileSync(file(".zshrc"), "local edit\n")
+  writeFileSync(file(".config/rex/init.lua"), "-- local action\n")
   rmSync(file(".zprofile"))
   writeFileSync(file("mine"), "private\n")
   symlinkSync("mine", file(".zprofile"))
   seed()
   assert.equal(readFileSync(file(".zshrc"), "utf8"), "local edit\n")
+  assert.equal(readFileSync(file(".config/rex/init.lua"), "utf8"), "-- local action\n")
   assert.ok(lstatSync(file(".zprofile")).isSymbolicLink())
   assert.equal(readFileSync(file("mine"), "utf8"), "private\n")
   for (const path of ["repos", ".config/zana/repos.json", ".config/opencode/opencode.json"]) {

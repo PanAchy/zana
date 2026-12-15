@@ -40,7 +40,7 @@ Review the effective changes with the user. Even previews may need package metad
 
 Start a fresh interactive login session of the shell the profile configures (e.g. `zsh -il` for Zsh or `bash -l` for Bash, even when the login shell is the other one). Check `mise doctor`, `mise ls --current` and the configured tools and shell features against the effective profile. Check Git filters and ignore path if applicable. Offer a Nerd Font for missing prompt glyphs. For [OpenCode sign-in](https://opencode.ai/docs/providers), let the user verify `/connect` and `/models` in the client.
 
-Offer [Rex for Mac](https://www.superlogical.com/rex/docs/installation) or its [Linux server](https://www.superlogical.com/rex/docs/linux/installation) separately. Follow the vendor instructions with approval. Verify Superlogical Rex with `rex version`. On Mac run `rex --autostart=false config check`; with permission reload the correct local server and test the binding in the active configuration.
+Offer [Rex](https://www.superlogical.com/rex/docs/installation) or its [Linux server](https://www.superlogical.com/rex/docs/linux/installation) separately. Follow the vendor instructions with approval. Verify Superlogical Rex with `rex version` and `rex --autostart=false config check`. With permission, reload the correct local server. If the starter actions are installed and the client supports native pickers, check **Find Task…** and **Open Worktree…** in the command palette from a Git checkout.
 
 Offer [skill links](#link-skills). For requested projects, continue to [repositories](repositories.md#verify-the-destination) even if links are declined. Defer inaccessible projects individually. Skip projects for tools only.
 

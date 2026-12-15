@@ -12,7 +12,8 @@ Give an agent with terminal access this prompt:
 
 - [mise](https://mise.jdx.dev/bootstrap.html) manages [tools, packages and updates](defaults/config.toml). Project pins still apply.
 - [Zsh](defaults/zshrc) and [Bash](defaults/bashrc) with completions and a Starship prompt. Put machine-specific additions in `~/.zshrc.local` or `~/.bashrc.local`.
-- OpenCode terminal preferences with native permission prompts. On Mac, use the [Rex shortcut](defaults/init.lua) to find a task. Linux can host a Rex server.
+- OpenCode terminal preferences with native permission prompts.
+- [Rex actions](defaults/init.lua) for **Find Task…** and **Open Worktree…**. From a terminal in a Git checkout, choose **Open Worktree…** in the command palette. **Current** marks your checkout, **Switch** selects an existing tab in this session, and **Open** creates a tab for that worktree.
 - Local repository bookmarks. The agent chooses tools per project and asks you to sign in directly when needed.
 
 The starter copies [missing preferences](mise.toml) once. Your edits stay local unless you enable [private settings sync](skills/zana/references/sync.md) in a separate Git history.
