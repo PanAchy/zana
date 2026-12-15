@@ -15,7 +15,7 @@ Resolve the real path of the installed `skills/zana/SKILL.md` to find the checko
 
 ## Seed public defaults
 
-Use the applicable dotfile mappings and their source files to identify destinations, packages, tools, updates and bootstrap actions. Show these changes to the user. Resolve platform prerequisites where the package declarations don't apply. Check `git config --get core.excludesFile` and resolve custom LFS filters before changing global Git behavior.
+Use the applicable dotfile mappings and their source files to identify destinations, packages, tools, updates and bootstrap actions. Show these changes to the user. Resolve platform prerequisites where the package declarations don't apply. On Arch-based systems, have the user fully upgrade (`pacman -Syu`) before applying packages; a partial upgrade can leave the system inconsistent. Mise skips package managers unavailable on the host, so check the preview names the host's manager (e.g. pacman, not apt, on Arch). Check `git config --get core.excludesFile` and resolve custom LFS filters before changing global Git behavior.
 
 Compare targets including symlinks. Report missing, identical or different paths without printing private contents. A create-if-missing preview can silently skip differences. Pause on conflicts; agree on backups and manual merges outside shared history. Never force replacement.
 
