@@ -34,7 +34,7 @@ Adding a bookmark doesn't clone a project. Opening a project doesn't change its 
 
 ## Development
 
-Target platforms: macOS with Homebrew and Debian/Ubuntu with apt. Tests use Git, Node 24+ LTS and mise (reference: 2026.12.7).
+Target platforms: macOS with Homebrew, Debian/Ubuntu with apt, and Arch-based systems (including Omarchy) with pacman. Tests use Git, Node 24+ LTS and mise (reference: 2026.12.7).
 
 ```sh
 node --test test/*.test.mts

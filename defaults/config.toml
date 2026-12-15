@@ -20,6 +20,10 @@ lsd = "latest"
 "apt:zsh" = { os = "linux" }
 "apt:zsh-autosuggestions" = { os = "linux" }
 "apt:zsh-syntax-highlighting" = { os = "linux" }
+"pacman:git-lfs" = { os = "linux" }
+"pacman:zsh" = { os = "linux" }
+"pacman:zsh-autosuggestions" = { os = "linux" }
+"pacman:zsh-syntax-highlighting" = { os = "linux" }
 
 [tasks.bootstrap]
 run = [
