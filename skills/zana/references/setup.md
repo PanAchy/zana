@@ -15,7 +15,7 @@ Resolve the real path of the installed `skills/zana/SKILL.md` to find the checko
 
 ## Seed public defaults
 
-Use the applicable dotfile mappings and their source files to identify destinations, packages, tools, updates and bootstrap actions. Show these changes to the user. Resolve platform prerequisites where the package declarations don't apply. On Arch-based systems, have the user fully upgrade (`pacman -Syu`) before applying packages; a partial upgrade can leave the system inconsistent. Mise skips package managers unavailable on the host, so check the preview names the host's manager (e.g. pacman, not apt, on Arch). Check `git config --get core.excludesFile` and resolve custom LFS filters before changing global Git behavior.
+Use the applicable dotfile mappings and their source files to identify destinations, packages, tools, updates and bootstrap actions. Show these changes to the user. Resolve platform prerequisites where the package declarations don't apply. On Arch-based systems, have the user fully upgrade (`pacman -Syu`) before applying packages; a partial upgrade can leave the system inconsistent. Mise skips package managers unavailable on the host, so check the preview names the host's manager (e.g. pacman, not apt, on Arch). Bash line editing follows the same split: the starter loader activates Flyline when present (the per-user Omarchy copy first, then a system loadable), and packages provide it on Arch. If Flyline is absent on a non-Arch machine and the user wants Bash suggestions, offer the upstream installer (https://flyline.sh/install) in the user's terminal, then verify in a fresh Bash session (`type -t flyline` prints `builtin`). Check `git config --get core.excludesFile` and resolve custom LFS filters before changing global Git behavior.
 
 Compare targets including symlinks. Report missing, identical or different paths without printing private contents. A create-if-missing preview can silently skip differences. Pause on conflicts; agree on backups and manual merges outside shared history. Never force replacement.
 
@@ -38,7 +38,7 @@ Review the effective changes with the user. Even previews may need package metad
 
 ## Verify the profile
 
-Start a fresh interactive login session of the shell the profile configures (e.g. `zsh -il` for Zsh even when the login shell is Bash). Check `mise doctor`, `mise ls --current` and the configured tools and shell features against the effective profile. Check Git filters and ignore path if applicable. Offer a Nerd Font for missing prompt glyphs. For [OpenCode sign-in](https://opencode.ai/docs/providers), let the user verify `/connect` and `/models` in the client.
+Start a fresh interactive login session of the shell the profile configures (e.g. `zsh -il` for Zsh or `bash -l` for Bash, even when the login shell is the other one). Check `mise doctor`, `mise ls --current` and the configured tools and shell features against the effective profile. Check Git filters and ignore path if applicable. Offer a Nerd Font for missing prompt glyphs. For [OpenCode sign-in](https://opencode.ai/docs/providers), let the user verify `/connect` and `/models` in the client.
 
 Offer [Rex for Mac](https://www.superlogical.com/rex/docs/installation) or its [Linux server](https://www.superlogical.com/rex/docs/linux/installation) separately. Follow the vendor instructions with approval. Verify Superlogical Rex with `rex version`. On Mac run `rex --autostart=false config check`; with permission reload the correct local server and test the binding in the active configuration.
 

@@ -2,8 +2,13 @@
 "~/.config/mise/config.toml" = { source = "defaults/config.toml", mode = "copy", create_if_missing = true }
 "~/.zprofile" = { source = "defaults/zprofile", mode = "copy", create_if_missing = true }
 "~/.zshrc" = { source = "defaults/zshrc", mode = "copy", create_if_missing = true }
+"~/.bash_profile" = { source = "defaults/bash_profile", mode = "copy", create_if_missing = true }
+"~/.bashrc" = { source = "defaults/bashrc", mode = "copy", create_if_missing = true }
 "~/.config/starship.toml" = { source = "defaults/starship.toml", mode = "copy", create_if_missing = true }
 "~/.config/git/ignore" = { source = "defaults/ignore", mode = "copy", create_if_missing = true }
+"~/.config/git/config" = { source = "defaults/gitconfig", mode = "copy", create_if_missing = true }
+"~/.config/zana/snippets/macos-profile.zsh" = { source = "defaults/snippets/macos-profile.zsh", mode = "copy", create_if_missing = true, variants = [{ os = "macos" }] }
+"~/.config/zana/snippets/flyline.bash" = { source = "defaults/snippets/flyline.bash", mode = "copy", create_if_missing = true, variants = [{ os = "linux" }] }
 "~/.config/opencode/cli.json" = { source = "defaults/cli.json", mode = "copy", create_if_missing = true }
 "~/.config/rex/init.lua" = { source = "defaults/init.lua", mode = "copy", create_if_missing = true, variants = [{ os = "macos" }] }
 

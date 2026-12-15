@@ -40,8 +40,9 @@ test("preview is inert and rerunning the starter preserves local preferences", (
   const { home, project, file, run } = fixture(t)
   const seed = (...args: string[]) => run(project, "mise", "bootstrap", "--only", "dotfiles", ...args)
   const targets = [
-    ".zprofile", ".zshrc", ".config/starship.toml", ".config/git/ignore",
-    ".config/opencode/cli.json", ".config/mise/config.toml",
+    ".zprofile", ".zshrc", ".bash_profile", ".bashrc", ".config/starship.toml",
+    ".config/git/ignore", ".config/git/config", ".config/opencode/cli.json",
+    ".config/mise/config.toml",
   ]
   const rex = file(".config/rex/init.lua")
   seed("--dry-run")
@@ -49,14 +50,22 @@ test("preview is inert and rerunning the starter preserves local preferences", (
   seed()
   for (const path of targets) assert.ok(lstatSync(file(path)).isFile(), path)
   assert.equal(existsSync(rex), process.platform === "darwin")
+  assert.equal(existsSync(file(".config/zana/snippets/macos-profile.zsh")), process.platform === "darwin")
+  assert.equal(existsSync(file(".config/zana/snippets/flyline.bash")), process.platform === "linux")
   const [global] = JSON.parse(run(home, "mise", "config", "ls", "--json"))
   assert.equal(global.path, file(".config/mise/config.toml"))
-  assert.deepEqual(global.tools.sort(), ["bun", "fzf", "lsd", "node", "opencode", "pnpm", "python", "starship", "uv"])
+  assert.deepEqual(global.tools.sort(), [
+    "aqua:pnpm/pnpm", "bun", "fzf", "gh", "lsd", "node",
+    "npm:@anthropic-ai/claude-code", "npm:@earendil-works/pi-coding-agent",
+    "npm:@jmrp.io/libgen-mcp", "npm:@openai/codex", "npm:opencode-drive",
+    "npm:wrangler", "opencode", "python", "ruff", "starship", "uv",
+  ])
   const globalConfig = readFileSync(file(".config/mise/config.toml"), "utf8")
   for (const pkg of ["git-lfs", "zsh", "zsh-autosuggestions", "zsh-syntax-highlighting"]) {
     assert.match(globalConfig, new RegExp(`"apt:${pkg}"`), `apt:${pkg}`)
     assert.match(globalConfig, new RegExp(`"pacman:${pkg}"`), `pacman:${pkg}`)
   }
+  assert.match(globalConfig, /"aur:flyline"/, "aur:flyline")
   run(home, "mise", "bootstrap", "--dry-run", "--skip", "packages,tools")
 
   writeFileSync(file(".zshrc"), "local edit\n")
@@ -67,7 +76,7 @@ test("preview is inert and rerunning the starter preserves local preferences", (
   assert.equal(readFileSync(file(".zshrc"), "utf8"), "local edit\n")
   assert.ok(lstatSync(file(".zprofile")).isSymbolicLink())
   assert.equal(readFileSync(file("mine"), "utf8"), "private\n")
-  for (const path of ["repos", ".config/zana", ".config/opencode/opencode.json"]) {
+  for (const path of ["repos", ".config/zana/repos.json", ".config/opencode/opencode.json"]) {
     assert.ok(!existsSync(file(path)), path)
   }
   const history = file(".local/state/mise/history/repo.git")

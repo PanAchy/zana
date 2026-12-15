@@ -11,7 +11,7 @@ Give an agent with terminal access this prompt:
 ## What you get
 
 - [mise](https://mise.jdx.dev/bootstrap.html) manages [tools, packages and updates](defaults/config.toml). Project pins still apply.
-- [Zsh](defaults/zshrc) with completions, fuzzy search and a Starship prompt. Put machine-specific additions in `~/.zshrc.local`.
+- [Zsh](defaults/zshrc) and [Bash](defaults/bashrc) with completions and a Starship prompt. Put machine-specific additions in `~/.zshrc.local` or `~/.bashrc.local`.
 - OpenCode terminal preferences with native permission prompts. On Mac, use the [Rex shortcut](defaults/init.lua) to find a task. Linux can host a Rex server.
 - Local repository bookmarks. The agent chooses tools per project and asks you to sign in directly when needed.
 

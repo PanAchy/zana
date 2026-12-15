@@ -5,15 +5,11 @@ if (( $+commands[mise] )); then
 fi
 
 fpath=("${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions" $fpath)
-[[ -d "$HOME/.docker/completions" ]] && fpath=("$HOME/.docker/completions" $fpath)
 autoload -Uz compinit
 zmodload zsh/complist
 compinit
 zstyle ':completion:*' menu select
 
-if (( $+commands[fzf] )); then
-  FZF_CTRL_T_COMMAND= FZF_CTRL_R_COMMAND= FZF_ALT_C_COMMAND= source <(fzf --zsh)
-fi
 if (( $+commands[lsd] )); then
   alias ls='lsd -la'
 fi

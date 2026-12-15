@@ -1,13 +1,25 @@
 [settings]
 tool_update.global_auto = true
+minimum_release_age = "0s"
+
+[settings.upgrade]
+auto_prune = true
 
 [tools]
-node = "lts"
+node = "26"
 python = "3"
-pnpm = "latest"
-bun = "latest"
+"npm:@anthropic-ai/claude-code" = { version = "latest", allow_builds = ["@anthropic-ai/claude-code"] }
+"npm:@jmrp.io/libgen-mcp" = { version = "latest", allow_low_downloads = true }
+"npm:opencode-drive" = { version = "latest", allow_low_downloads = true }
+"aqua:pnpm/pnpm" = "latest"
+"npm:wrangler" = "latest"
+bun = "1.4.5"
 uv = "latest"
+ruff = "latest"
+"npm:@openai/codex" = "latest"
 opencode = "latest"
+gh = "latest"
+"npm:@earendil-works/pi-coding-agent" = "latest"
 starship = "latest"
 fzf = "latest"
 lsd = "latest"
@@ -24,9 +36,11 @@ lsd = "latest"
 "pacman:zsh" = { os = "linux" }
 "pacman:zsh-autosuggestions" = { os = "linux" }
 "pacman:zsh-syntax-highlighting" = { os = "linux" }
+"aur:flyline" = { os = "linux" }
 
 [tasks.bootstrap]
 run = [
   "git lfs install --skip-repo",
   "mise completion zsh --install",
+  "mise completion bash --install",
 ]
