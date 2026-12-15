@@ -1,9 +1,0 @@
-upstream=https://github.com/humanlayer/skills.git
-source_path=plugins/show-me/skills/show-me
-license=MIT
-license_notice=LICENSE
-synced_sha=4d69d20f6e9b57b4fcf0d501ccfb1be961f0f329
-synced_on=2026-11-12
-source_files_imported=SKILL.md (adapted visual-selection method and selected examples)
-source_files_excluded=agents/openai.yaml
-note=Records the source of the already integrated visual-selection method, rather than importing a duplicate show-me or the full RPI framework. Existing local entrypoint remains discoverable, with representation guidance in references/inline-visuals.md and a conditional context-first pointer. Retains pseudocode, call/component/file trees, Mermaid and structural diffs, whole-block selection, adjacent prose and focused scope. Condenses repeated examples. Replaces upstream's automatic HTML generation/opening with explicit standalone-artifact consent and the existing visual-explainer owner; image generation also requires a request. Adds local STE prose guidance and invoking-workflow destination/format precedence. Bundles upstream MIT LICENSE unchanged. Excludes agents/openai.yaml foreign-host invocation metadata. No RPI orchestration, host manifests, automatic browser-open commands, or external runtime files are imported.
