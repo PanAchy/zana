@@ -17,14 +17,23 @@ Require every command in each pipeline to succeed and both results to match exac
 
 ## Bookmark
 
-“Add Alpha” means bookmark only. After [Git read access](providers.md#git-read) succeeds, confirm the name and exact URL, then save and verify the pair:
+“Add Alpha” means bookmark only. For an existing checkout, confirm the name and root, then bind the verified checkout on this host:
+
+```sh
+node "$helper" bind "$name" "$folder"
+node "$helper" resolve "$name"
+```
+
+Use the checkout root, not a subdirectory. A local Git repository without a remote is valid. For a single remote, `bind` checks its identity automatically; with several, append the chosen remote name to `bind`. One bookmark covers all linked worktrees. Use `resolve` to verify the saved path before navigating. If a checkout moved or its remote changed, confirm the destination again before correcting the entry.
+
+For a URL without a checkout, after [Git read access](providers.md#git-read) succeeds, confirm the name and exact URL, then save and verify the pair:
 
 ```sh
 printf '%s\n' "$url" | node "$helper" add "$name"
 node "$helper" list
 ```
 
-Use distinct names for same-named projects. Resolve collisions with the user. Wait for concurrent writers; after interruption verify no writer is active and preserve the catalog and pending file before manual recovery.
+URL-only bookmarks stay out of local navigation. After an approved clone, run `bind` with the same name and matching remote to attach its checkout. Use distinct names for same-named projects. Resolve collisions with the user. Wait for concurrent writers; after interruption verify no writer is active and preserve the catalog and pending file before manual recovery.
 
 ## Open on request
 

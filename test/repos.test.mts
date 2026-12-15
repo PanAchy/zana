@@ -1,14 +1,14 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import {
-  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
 
 function fixture(t: TestContext) {
-  const home = mkdtempSync(join(tmpdir(), "bookmarks-"))
+  const home = mkdtempSync(join(realpathSync(tmpdir()), "bookmarks-"))
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const directory = join(home, ".config/zana")
   const env = { HOME: home, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" }
@@ -24,13 +24,105 @@ function fixture(t: TestContext) {
       return
     }
     assert.equal(result.stderr, "")
+    if (args[0] === "resolve") return result.stdout
     return JSON.parse(result.stdout)
   }
-  return { home, env, directory, file: join(directory, "repos.json"), run }
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: home, env, encoding: "utf8" })
+  return { home, env, directory, file: join(directory, "repos.json"), run, git }
 }
 
 const github = "git@github.com:sample/app.git"
 const azure = "https://dev.azure.com/sample/R%20D/_git/app"
+
+test("one bookmark resolves the checkout and identifies its linked worktrees, not nested repositories", t => {
+  const { home, git, file, run } = fixture(t)
+  const root = join(home, "my app")
+  const linked = join(home, "linked")
+  const nested = join(root, "nested")
+  git("init", "-q", "-b", "main", root)
+  git("-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "base")
+  git("-C", root, "worktree", "add", "-qb", "topic", linked)
+  git("init", "-q", nested)
+  mkdirSync(join(linked, "src"))
+  symlinkSync(root, join(home, "alias"))
+  run(["bind", "Sample", "alias"])
+  assert.deepEqual(run(["list"]), [{ name: "Sample", path: root }])
+  assert.equal(run(["resolve", "sample"]), `${root}\n`)
+  assert.deepEqual(run(["projects", root, nested, home, join(linked, "src"), linked]), [
+    { name: "Sample", path: root, matches: [0, 3, 4] },
+  ])
+  const saved = readFileSync(file)
+  run(["bind", "Sample", root])
+  run(["bind", "other", linked], "", 1)
+  run(["bind", "sample", nested], "", 1)
+  assert.deepEqual(readFileSync(file), saved)
+  renameSync(root, join(home, "moved"))
+  run(["resolve", "sample"], "", 1)
+  assert.deepEqual(run(["projects"]), [])
+})
+
+test("only checkout roots can be bound, and stale targets stay out of navigation", t => {
+  const { home, git, run, file } = fixture(t)
+  git("init", "--bare", "-q", "bare")
+  git("init", "-q", "app")
+  mkdirSync(join(home, "app/src"))
+  mkdirSync(join(home, "folder"))
+  for (const path of ["absent", "bare", "folder", "app/src", "app/.git"]) {
+    run(["bind", "App", path], "", 1)
+    assert.ok(!existsSync(file))
+  }
+  run(["bind", "App", "app"])
+  rmSync(join(home, "app/.git"), { recursive: true })
+  run(["resolve", "App"], "", 1)
+  assert.deepEqual(run(["projects"]), [])
+  assert.equal(run(["list"]).length, 1)
+})
+
+test("binding a URL bookmark requires the right remote and rechecks identity before navigation", t => {
+  const { home, git, run, file } = fixture(t)
+  const path = join(home, "app")
+  git("init", "-q", path)
+  git("-C", path, "remote", "add", "origin", github)
+  git("-C", path, "remote", "add", "another", azure)
+  run(["add", "Sample"], github)
+  run(["resolve", "Sample"], "", 1)
+  assert.deepEqual(run(["projects"]), [])
+  const saved = readFileSync(file)
+  run(["bind", "Sample", path], "", 1)
+  run(["bind", "Sample", path, "another"], "", 1)
+  run(["bind", "Other", path, "origin"], "", 1)
+  assert.deepEqual(readFileSync(file), saved)
+  run(["bind", "Sample", path, "origin"])
+  run(["add", "Sample"], github)
+  assert.deepEqual(run(["list"]), [{ name: "Sample", url: github, path, remote: "origin" }])
+  assert.deepEqual(run(["projects"]), [{ name: "Sample", path, matches: [] }])
+  assert.equal(run(["resolve", "SAMPLE"]), `${path}\n`)
+  git("-C", path, "config", "url.https://github.com/mirror/app.insteadOf", github)
+  run(["resolve", "Sample"], "", 1)
+  assert.deepEqual(run(["projects"]), [])
+  git("-C", path, "remote", "set-url", "origin", azure)
+  run(["resolve", "Sample"], "", 1)
+})
+
+test("automatic single-remote binding and malformed catalog entries cannot bypass URL checks", t => {
+  const { home, git, run, file } = fixture(t)
+  const path = join(home, "app")
+  git("init", "-q", path)
+  git("-C", path, "remote", "add", "origin", github)
+  run(["bind", "App", path])
+  assert.deepEqual(run(["list"]), [{ name: "App", url: github, path, remote: "origin" }])
+  for (const bad of [
+    JSON.stringify({ name: "App", path, url: github }),
+    JSON.stringify({ name: "App", path: "relative" }),
+    JSON.stringify({ name: "App", path, extra: 1 }),
+    `{"name":"App","path":"sensitive","p\\u0061th":${JSON.stringify(path)}}`,
+  ]) {
+    writeFileSync(file, `[${bad}]`)
+    run(["list"], "", 1)
+    run(["bind", "Other", path], "", 1)
+    assert.equal(readFileSync(file, "utf8"), `[${bad}]`)
+  }
+})
 
 test("a checkout must match its configured URLs even if Git rewrites both to one mirror", t => {
   const { home, env, directory, run } = fixture(t)

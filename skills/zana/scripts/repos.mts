@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process"
 import {
-  closeSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync,
+  closeSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync,
 } from "node:fs"
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { isAbsolute, join } from "node:path"
+import { isDeepStrictEqual } from "node:util"
 
 type Repository =
   | { provider: "github"; owner: string; repo: string; url: string }
@@ -11,7 +12,8 @@ type Repository =
 
 class InputError extends Error {}
 
-type Bookmark = { name: string; url: string }
+type Bound = { name: string; path: string } | { name: string; path: string; remote: string; url: string }
+type Bookmark = { name: string; url: string } | Bound
 const config = join(homedir(), ".config")
 const directory = join(config, "zana")
 const file = join(directory, "repos.json")
@@ -50,15 +52,20 @@ function inspect(url: string): Repository {
   return { provider: "azure-devops", organization, project: segment(azure[2]!), repo: segment(azure[3]!), url }
 }
 
-function inspectRemote(folder: string, remote: string): Repository {
-  const invalid = new InputError("Check the remote's configured and effective fetch and push URLs.")
-  function git(args: string[], fallback?: string) {
-    const result = spawnSync("git", args, { cwd: folder, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+function gitIn(folder: string) {
+  const env = { ...process.env }
+  for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"]) delete env[key]
+  return (args: string[], fallback?: string) => {
+    const result = spawnSync("git", args, { cwd: folder, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
     if (fallback && result.status === 1 && !result.stdout && !result.stderr) return fallback
-    if (result.status !== 0) throw invalid
+    if (result.status !== 0) throw new InputError("Check the Git checkout and its remote configuration.")
     return result.stdout.replace(/\n$/, "")
   }
+}
 
+function inspectRemote(folder: string, remote: string): Repository {
+  const invalid = new InputError("Check the remote's configured and effective fetch and push URLs.")
+  const git = gitIn(folder)
   // get-url expands rewrites, so even matching fetch and push URLs can hide a redirect.
   const url = git(["config", "--get-all", `remote.${remote}.url`])
   const repo = inspect(url)
@@ -71,31 +78,82 @@ function inspectRemote(folder: string, remote: string): Repository {
   return repo
 }
 
+function checkout(folder: string) {
+  const [root, common, ...extra] = gitIn(folder)([
+    "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir",
+  ]).split("\n")
+  if (!root || !common || extra.length || !isAbsolute(root) || !isAbsolute(common)) {
+    throw new InputError("Expected a Git working tree.")
+  }
+  return { root: realpathSync(root), common: realpathSync(common) }
+}
+
+function commonDirectory(folder: string) {
+  try {
+    return checkout(folder).common
+  } catch {
+    return undefined
+  }
+}
+
+function binding(name: string, folder: string, remote?: string): { entry: Bound; common: string } {
+  const path = realpathSync(folder)
+  const { root, common } = checkout(path)
+  if (path !== root) throw new InputError("Bookmark the root of a Git checkout.")
+  const remotes = gitIn(path)(["remote"]).split("\n").filter(Boolean)
+  if (remote === undefined && !remotes.length) return { entry: { name, path }, common }
+  if (remote === undefined && remotes.length === 1) remote = remotes[0]
+  if (!remote || !remotes.includes(remote)) throw new InputError("Choose one of this checkout's Git remotes.")
+  return { entry: { name, path, remote, url: inspectRemote(path, remote).url }, common }
+}
+
+function verified(entry: Bound) {
+  const actual = binding(entry.name, entry.path, "remote" in entry ? entry.remote : undefined)
+  if (!isDeepStrictEqual(actual.entry, entry)) throw new InputError("The bookmarked checkout or remote changed.")
+  return actual.common
+}
+
+function bookmark(item: unknown): Bookmark {
+  const invalid = new InputError("Expected a repository bookmark with a name and URL or checkout.")
+  if (typeof item !== "object" || !item || !("name" in item)) throw invalid
+  const { name } = item
+  if (typeof name !== "string" || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(name) || name !== name.trim()) {
+    throw new InputError("Use a bookmark name starting with a letter or number, without surrounding spaces.")
+  }
+  const size = Object.keys(item).length
+  if (size === 2 && "url" in item && typeof item.url === "string") return { name, url: item.url }
+  if (!("path" in item) || typeof item.path !== "string" || !isAbsolute(item.path) || /[\0\r\n]/.test(item.path)) throw invalid
+  const path = item.path
+  if (size === 2) return { name, path }
+  if (size !== 4 || !("url" in item) || typeof item.url !== "string" ||
+      !("remote" in item) || typeof item.remote !== "string" || !item.remote || /[\0\r\n]/.test(item.remote)) throw invalid
+  return { name, path, remote: item.remote, url: item.url }
+}
+
 function validate(data: unknown): Bookmark[] {
-  const invalid = new InputError("Expected a list of local bookmarks with a name and clone URL.")
-  if (!Array.isArray(data)) throw invalid
+  if (!Array.isArray(data)) throw new InputError("Expected a list of repository bookmarks.")
   const names = new Set<string>()
   const projects = new Set<string>()
-  return data.map((item: unknown) => {
-    if (typeof item !== "object" || !item || !("name" in item) || !("url" in item) || Object.keys(item).length !== 2) {
-      throw invalid
+  const paths = new Set<string>()
+  const duplicate = new InputError("That bookmark name or repository is already in use. Check the list first.")
+  const entries = data.map(bookmark)
+  for (const entry of entries) {
+    const name = entry.name.toLowerCase()
+    if (names.has(name)) throw duplicate
+    names.add(name)
+    if ("path" in entry) {
+      if (paths.has(entry.path)) throw duplicate
+      paths.add(entry.path)
     }
-    const { name, url } = item
-    if (typeof name !== "string" || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(name) || name !== name.trim()) {
-      throw new InputError("Use a bookmark name starting with a letter or number, without surrounding spaces.")
-    }
-    if (typeof url !== "string") throw invalid
-    const repo = inspect(url)
+    if (!("url" in entry)) continue
+    const repo = inspect(entry.url)
     const key = repo.provider === "github"
       ? `github/${repo.owner}/${repo.repo}`
       : `ado/${repo.organization}/${repo.project}/${repo.repo}`
-    if (names.has(name.toLowerCase()) || projects.has(key.toLowerCase())) {
-      throw new InputError("That bookmark name or repository is already in use. Check the list first.")
-    }
-    names.add(name.toLowerCase())
+    if (projects.has(key.toLowerCase())) throw duplicate
     projects.add(key.toLowerCase())
-    return { name, url }
-  })
+  }
+  return entries
 }
 
 function checkDirectories() {
@@ -112,15 +170,16 @@ function list(): Bookmark[] {
   if (!stat.isFile() || stat.nlink !== 1) throw new InputError("Expected an unlinked regular bookmark file.")
   const raw = readFileSync(file, "utf8")
   const entries = validate(JSON.parse(raw))
-  // JSON.parse collapses repeated keys. In this flat schema only keys can end in `":`.
-  if ((raw.match(/"\s*:/g)?.length ?? 0) !== entries.length * 2) {
+  // Count JSON keys, skipping quoted values: JSON.parse collapses repeated members.
+  const members = raw.match(/"(?:[^"\\]|\\.)*"\s*:?/g)?.filter(token => token.endsWith(":")).length ?? 0
+  if (members !== entries.reduce((sum, entry) => sum + Object.keys(entry).length, 0)) {
     throw new InputError("Duplicate bookmark fields. Repair the catalog before saving.")
   }
   return entries
 }
 
-function add(name: string, url: string): void {
-  validate([{ name, url }])
+function save(entry: Bookmark, common?: string): void {
+  validate([entry])
   checkDirectories()
   mkdirSync(directory, { recursive: true, mode: 0o700 })
   // The exclusive scratch file also serializes writers. Read only after acquiring it.
@@ -129,8 +188,16 @@ function add(name: string, url: string): void {
   let published = false
   try {
     const prior = list()
-    if (prior.some(item => item.name === name && item.url === url)) return
-    const next = validate([...prior, { name, url }])
+    const index = prior.findIndex(item => item.name === entry.name)
+    const same = prior[index]
+    if (isDeepStrictEqual(same, entry)) return
+    if (common && prior.some(item => "path" in item && commonDirectory(item.path) === common)) {
+      throw new InputError("This repository already has a bookmark.")
+    }
+    if (same && "url" in same && "url" in entry && same.url === entry.url && !("path" in entry)) return
+    if (same && !("path" in same) && "url" in entry && same.url === entry.url) prior[index] = entry
+    else prior.push(entry)
+    const next = validate(prior)
     writeFileSync(fd, `${JSON.stringify(next, null, 2)}\n`, { flush: true })
     renameSync(pending, file)
     published = true
@@ -140,20 +207,52 @@ function add(name: string, url: string): void {
   }
 }
 
+function projects(folders: string[]) {
+  const matches = new Map<string, number[]>()
+  for (const [index, folder] of folders.entries()) {
+    const common = commonDirectory(folder)
+    if (!common) continue
+    const indices = matches.get(common) ?? []
+    indices.push(index)
+    matches.set(common, indices)
+  }
+  return list().flatMap(entry => {
+    if (!("path" in entry)) return []
+    try {
+      return [{ name: entry.name, path: entry.path, matches: matches.get(verified(entry)) ?? [] }]
+    } catch {
+      return []
+    }
+  })
+}
+
 function main([command, ...args]: string[]) {
   if (command === "list" && !args.length) return list()
+  if (command === "bind" && (args.length === 2 || args.length === 3)) {
+    const { entry, common } = binding(args[0]!, args[1]!, args[2])
+    save(entry, common)
+    return entry
+  }
+  if (command === "projects") return projects(args)
+  if (command === "resolve" && args.length === 1) {
+    const entry = list().find(item => item.name.toLowerCase() === args[0]!.toLowerCase())
+    if (!entry || !("path" in entry)) throw new InputError("No local checkout for that bookmark.")
+    verified(entry)
+    return entry.path
+  }
   if (command === "remote" && args.length === 2) return inspectRemote(args[0]!, args[1]!)
   if ((command === "inspect" && !args.length) || (command === "add" && args.length === 1)) {
     const url = readFileSync(0, "utf8").replace(/\r?\n$/, "")
     const repo = inspect(url)
-    if (command === "add") add(args[0]!, url)
+    if (command === "add") save({ name: args[0]!, url })
     return repo
   }
-  throw new InputError("Use: node repos.mts inspect | remote FOLDER NAME | add NAME | list")
+  throw new InputError("Use: node repos.mts inspect | remote FOLDER NAME | add NAME | list | bind NAME ROOT [REMOTE] | resolve NAME | projects [CWD ...]")
 }
 
 try {
-  console.log(JSON.stringify(main(process.argv.slice(2))))
+  const result = main(process.argv.slice(2))
+  console.log(typeof result === "string" ? result : JSON.stringify(result))
 } catch (error) {
   console.error(error instanceof InputError ? error.message : "Check the local catalog, its permissions and any pending save.")
   process.exitCode = 1
