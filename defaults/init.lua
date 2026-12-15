@@ -32,24 +32,28 @@ local function worktrees(block)
   return rows
 end
 
-local function checkoutFor(rows, cwd)
-  local best
+local function checkoutFor(rows, pane)
+  local process = rex.block.call(terminal, "process", { block_id = pane.block_id })
+  local cwd = process and process.foreground and process.foreground.cwd
+  if not cwd then return end
+
+  local nested = false
   for _, row in ipairs(rows) do
-    local path = row.id
-    if cwd == path or cwd:sub(1, #path + 1) == path .. "/" then
-      if not best or #path > #best then best = path end
-    end
+    if cwd == row.id then return cwd end
+    if cwd:sub(1, #row.id + 1) == row.id .. "/" then nested = true end
   end
-  return best
+  if nested then
+    -- A subdirectory may belong to a submodule or an independent repository.
+    local root = rex.exec.session({ "git", "rev-parse", "--show-toplevel" }, { block = pane.block_id })
+    if root and root.ok and not root.truncated then return root.output end
+  end
 end
 
 local function findTabs(rows, current)
   local tabs = {}
   for _, pane in ipairs(assert(rex.session.list_blocks{}).blocks) do
     if pane.placement == "placed" and pane.creator_name == terminal then
-      local process = rex.block.call(terminal, "process", { block_id = pane.block_id })
-      local cwd = process and process.foreground and process.foreground.cwd
-      local path = cwd and checkoutFor(rows, cwd)
+      local path = checkoutFor(rows, pane)
       if path and (not tabs[path] or pane.block_id == current) then tabs[path] = pane end
     end
   end
