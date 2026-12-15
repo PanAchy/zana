@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import {
   cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync,
   symlinkSync, writeFileSync,
@@ -42,7 +42,8 @@ test("preview is inert and rerunning the starter preserves local preferences", (
   const targets = [
     ".zprofile", ".zshrc", ".bash_profile", ".bashrc", ".config/starship.toml",
     ".config/git/ignore", ".config/git/config", ".config/opencode/cli.json",
-    ".config/mise/config.toml", ".config/rex/init.lua",
+    ".config/mise/config.toml", ".config/rex/init.lua", ".config/zana/repos.mts",
+    ".config/zana/snippets/projects.sh",
   ]
   seed("--dry-run")
   assert.ok(targets.every(path => !existsSync(file(path))))
@@ -68,12 +69,14 @@ test("preview is inert and rerunning the starter preserves local preferences", (
 
   writeFileSync(file(".zshrc"), "local edit\n")
   writeFileSync(file(".config/rex/init.lua"), "-- local action\n")
+  writeFileSync(file(".config/zana/repos.mts"), "// local helper\n")
   rmSync(file(".zprofile"))
   writeFileSync(file("mine"), "private\n")
   symlinkSync("mine", file(".zprofile"))
   seed()
   assert.equal(readFileSync(file(".zshrc"), "utf8"), "local edit\n")
   assert.equal(readFileSync(file(".config/rex/init.lua"), "utf8"), "-- local action\n")
+  assert.equal(readFileSync(file(".config/zana/repos.mts"), "utf8"), "// local helper\n")
   assert.ok(lstatSync(file(".zprofile")).isSymbolicLink())
   assert.equal(readFileSync(file("mine"), "utf8"), "private\n")
   for (const path of ["repos", ".config/zana/repos.json", ".config/opencode/opencode.json"]) {
@@ -85,6 +88,51 @@ test("preview is inert and rerunning the starter preserves local preferences", (
     assert.equal(run(home, "git", "--git-dir", history, "rev-list", "--all", "--count").trim(), "0")
   }
 })
+
+for (const shell of ["bash", "zsh"]) {
+  test(`${shell} resolves new bookmarks, giving native cd and user customizations priority`, t => {
+    const error = spawnSync(shell, ["--version"]).error
+    if (shell === "zsh" && error && "code" in error && error.code === "ENOENT") {
+      return t.skip("Zsh is not installed")
+    }
+    const { home, project, file, run } = fixture(t)
+    run(project, "mise", "bootstrap", "--only", "dotfiles")
+    const checkout = file("checkout with spaces")
+    run(home, "git", "init", "-q", checkout)
+    mkdirSync(file("bin"))
+    symlinkSync(process.execPath, file("bin/node"))
+    mkdirSync(file("elsewhere/sample"), { recursive: true })
+    const flags = shell === "bash" ? ["--noprofile", "--norc"] : ["-f"]
+    const interactive = (script: string) => run(home, shell, ...flags, "-ic", `
+      PATH="$HOME/bin:/usr/bin:/bin"
+      source "$HOME/.${shell}rc"
+      ${script}
+    `).trim()
+    assert.equal(interactive(`
+      node "$HOME/.config/zana/repos.mts" bind Sample "$HOME/checkout with spaces" >/dev/null || exit 1
+      cd sample || exit 2
+      pwd
+      cd - >/dev/null || exit 3
+      pwd
+      cd missing 2>/dev/null && exit 4
+      CDPATH="$HOME/elsewhere"
+      cd sample >/dev/null || exit 5
+      pwd
+      unset CDPATH
+      cd -P "$HOME" || exit 6
+      mkdir sample
+      cd sample || exit 7
+      pwd
+      cd || exit 8
+      pwd
+    `), [checkout, home, file("elsewhere/sample"), file("sample"), home].join("\n"))
+    const local = file(`.${shell}rc.local`)
+    writeFileSync(local, "cd() { echo custom; }\n")
+    assert.equal(interactive("cd sample"), "custom")
+    writeFileSync(local, "alias cd='echo alias'\n")
+    assert.equal(interactive("alias cd >/dev/null && ! typeset -f cd >/dev/null && echo preserved"), "preserved")
+  })
+}
 
 test("new skill directories link on rerun without seeding preferences or touching local skills", t => {
   const { project, file, run, link } = fixture(t)

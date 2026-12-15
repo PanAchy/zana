@@ -17,6 +17,7 @@ mkcd() {
 }
 
 [[ -r "$HOME/.bashrc.local" ]] && source "$HOME/.bashrc.local"
+[[ -r "$HOME/.config/zana/snippets/projects.sh" ]] && source "$HOME/.config/zana/snippets/projects.sh"
 
 if command -v starship >/dev/null 2>&1; then
   eval "$(starship init bash)"
