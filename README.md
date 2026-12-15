@@ -13,10 +13,23 @@ Give an agent with terminal access this prompt:
 - [mise](https://mise.jdx.dev/bootstrap.html) manages [tools, packages and updates](defaults/config.toml). Project pins still apply.
 - [Zsh](defaults/zshrc) and [Bash](defaults/bashrc) with completions and a Starship prompt. Put machine-specific additions in `~/.zshrc.local` or `~/.bashrc.local`.
 - OpenCode terminal preferences with native permission prompts.
-- [Rex actions](defaults/init.lua) for **Find Task…** and **Open Worktree…**. From a terminal in a Git checkout, choose **Open Worktree…** in the command palette. **Current** marks your checkout, **Switch** selects an existing tab in this session, and **Open** creates a tab for that worktree.
-- Local repository bookmarks. The agent chooses tools per project and asks you to sign in directly when needed.
+- One set of Git bookmarks for both shells and the [native Rex command palette](defaults/init.lua).
 
 The starter copies [missing preferences](mise.toml) once. Your edits stay local unless you enable [private settings sync](skills/zana/references/sync.md) in a separate Git history.
+
+## Jump to a project
+
+Ask your agent to “bookmark this Git checkout as sample” or run this from its root after setup:
+
+```sh
+node ~/.config/zana/repos.mts bind sample "$PWD"
+```
+
+Bookmarks are local to each machine. Repositories without remotes work too. If the project has several remotes, append the remote name to `bind`. A [URL-only bookmark](skills/zana/references/repositories.md#bookmark) becomes navigable once you bind its checkout.
+
+- **Bash or Zsh:** `cd sample` takes you to the checkout. A real directory takes priority.
+- **Rex → Open Project…:** **Open** starts a session with one shell tab. **Switch** returns to the session's last active tab, even in a linked worktree. **Current** marks the session you're in. For a remote project, start from a session on that host.
+- **Rex → Open Worktree…:** from a Git checkout, switch to an existing tab or open one for another worktree in this session. **Find Task…** searches across tabs.
 
 ## Use Zana from any project
 
@@ -42,6 +55,8 @@ node --test test/*.test.mts
 ```
 
 The [CI workflow](.github/workflows/test.yml) runs the same command on macOS and Ubuntu. Tests use temporary homes and synthetic URLs to exercise real mise deployment, skill links and bookmarks without installing the profile or accessing project accounts.
+
+With Rex installed, run `ZANA_TEST_REX=1 node --test test/rex-projects.test.mts` to exercise session navigation on a disposable server. The test supplies picker choices and checks the requested client selection. Verify visible focus in the app.
 
 ### Updating bundled skills
 

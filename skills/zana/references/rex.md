@@ -1,5 +1,11 @@
 # Select a Rex tab
 
+For project navigation, use **Open Project…** on the [bookmark's host](repositories.md#bookmark). It matches terminal directories by Git repository, including linked worktrees. Choose between matching sessions if prompted. **Open Worktree…** stays inside the current session. If a project is missing, check `resolve` and the installed helper on that host.
+
+## Find an OpenCode workspace
+
+Use these checks when the user asks for OpenCode specifically. The native project picker opens a shell or returns to the last active tab; it doesn't establish which agent is running.
+
 Start from a [verified checkout](repositories.md#verify-the-destination). Read `rex skill show` on the target host. Resolve the correct server and invoking client rather than relying on an inherited pane ID.
 
 1. Find candidate sessions with `rex -S "$server" ls --json`. Inspect windows and blocks with `rex -S "$server" session inspect "$session" --json`.
