@@ -1,0 +1,29 @@
+# If not running interactively, don't do anything (leave this at the top of this file)
+[[ $- != *i* ]] && return
+
+export PATH="$HOME/.local/bin:$PATH"
+
+if command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate bash)"
+fi
+
+if command -v lsd >/dev/null 2>&1; then
+  alias ls='lsd -la'
+fi
+
+mkcd() {
+  (( $# == 1 )) || { echo "usage: mkcd directory" >&2; return 2; }
+  mkdir -p -- "$1" && builtin cd -- "$1"
+}
+
+[[ -r "$HOME/.bashrc.local" ]] && source "$HOME/.bashrc.local"
+
+if command -v starship >/dev/null 2>&1; then
+  eval "$(starship init bash)"
+fi
+
+[[ -n $REX_BIN_DIR ]] && export PATH="$REX_BIN_DIR:$PATH"
+
+for snippet in "$HOME/.config/zana/snippets"/*.bash; do
+  [[ -r "$snippet" ]] && source "$snippet"
+done
