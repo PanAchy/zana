@@ -52,6 +52,11 @@ test("preview is inert and rerunning the starter preserves local preferences", (
   const [global] = JSON.parse(run(home, "mise", "config", "ls", "--json"))
   assert.equal(global.path, file(".config/mise/config.toml"))
   assert.deepEqual(global.tools.sort(), ["bun", "fzf", "lsd", "node", "opencode", "pnpm", "python", "starship", "uv"])
+  const globalConfig = readFileSync(file(".config/mise/config.toml"), "utf8")
+  for (const pkg of ["git-lfs", "zsh", "zsh-autosuggestions", "zsh-syntax-highlighting"]) {
+    assert.match(globalConfig, new RegExp(`"apt:${pkg}"`), `apt:${pkg}`)
+    assert.match(globalConfig, new RegExp(`"pacman:${pkg}"`), `pacman:${pkg}`)
+  }
   run(home, "mise", "bootstrap", "--dry-run", "--skip", "packages,tools")
 
   writeFileSync(file(".zshrc"), "local edit\n")
