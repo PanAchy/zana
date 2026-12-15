@@ -46,4 +46,4 @@ The [CI workflow](.github/workflows/test.yml) runs the same command on macOS and
 
 Each directory under [`skills/`](skills/) is a default. Git preserves the exact versions you use. [`.skill-lock.json`](.skill-lock.json) records the public commits and folder hashes that the imported skills were adapted from. Keep it in this repo, separate from your personal lock.
 
-Compare upstream changes against the locked commit in a disposable checkout. Review and merge them here, preserving local adaptations and license notices. Update the import notes and lock together. Running a global updater against live links can replace them with upstream copies.
+Compare upstream changes against the locked commit in a disposable checkout. Preserve local adaptations and update the lockfile when you merge changes here. Running a global updater against live links can replace them with upstream copies.
