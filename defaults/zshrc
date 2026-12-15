@@ -20,6 +20,7 @@ mkcd() {
 }
 
 [[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
+[[ -r "$HOME/.config/zana/snippets/projects.sh" ]] && source "$HOME/.config/zana/snippets/projects.sh"
 if (( $+commands[starship] )); then
   eval "$(starship init zsh)"
 fi
