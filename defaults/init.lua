@@ -11,6 +11,158 @@ rex.bind("cmd+j", "find_task")
 
 local terminal = "com.superlogical.terminal"
 
+local function terminalDirectory(session, block)
+  local process = assert(rex.call(terminal .. ".process", { session_id = session, block_id = block }))
+  if process.last_exit then return end
+  local cwd = process.foreground and process.foreground.cwd or process.child and process.child.cwd
+  if not cwd then error("Rex couldn't read a terminal directory. Try again.", 0) end
+  return cwd
+end
+
+local function projectCatalog(ctx, directories)
+  local argv = { "node", ".config/zana/repos.mts", "projects" }
+  for _, cwd in ipairs(directories) do argv[#argv + 1] = cwd end
+  local result
+  if ctx.session_id then
+    -- With no block or cwd, Rex starts in the session host's home.
+    result = assert(rex.exec.session(argv))
+  elseif not ctx.server then
+    result = assert(rex.exec(argv, { cwd = assert(os.getenv("HOME")), timeout = 10 }))
+  else
+    error("Focus a session on the project host.", 0)
+  end
+  if not result.ok or result.truncated then
+    error("Check Node 24+, Git and ~/.config/zana/repos.mts on the project host.", 0)
+  end
+  return assert(rex.json.decode(result.output or result.stdout))
+end
+
+local function projectSessions(ctx)
+  local directories, owners = {}, {}
+  local host = assert(rex.call("server.status")).host_id
+  if not host then error("Rex couldn't identify the project host.", 0) end
+  -- Read every session without joining it or taking ownership of its panes.
+  local sessions = assert(rex.call("session.attach_all", { event_scope = "session" }))
+  for _, session in ipairs(sessions.sessions or {}) do
+    local panes = assert(rex.session.list_blocks{ session_id = session.session_id })
+    for _, pane in ipairs(panes.blocks or {}) do
+      if pane.placement == "placed" and pane.creator_name == terminal and pane.host_id == host then
+        local cwd = terminalDirectory(session.session_id, pane.block_id)
+        if cwd then
+          directories[#directories + 1] = cwd
+          owners[#directories] = session
+        end
+      end
+    end
+  end
+
+  local projects = projectCatalog(ctx, directories)
+  for _, project in ipairs(projects) do
+    local seen = {}
+    project.sessions = {}
+    for _, index in ipairs(project.matches) do
+      local session = assert(owners[index + 1])
+      if not seen[session.session_id] then
+        seen[session.session_id] = true
+        project.sessions[#project.sessions + 1] = {
+          id = session.session_id, title = session.label, subtitle = session.session_id, icon = "terminal",
+        }
+      end
+    end
+    project.detail = seen[ctx.session_id] and "Current" or #project.sessions > 0 and "Switch" or "Open"
+  end
+  return projects
+end
+
+local function refreshProject(ctx, selected)
+  for _, project in ipairs(projectSessions(ctx)) do
+    if project.name == selected.name and project.path == selected.path then return project end
+  end
+  error("That project is no longer available.", 0)
+end
+
+local function sessionExists(id)
+  for _, session in ipairs(assert(rex.call("session.list")).sessions or {}) do
+    if session.session_id == id then return true end
+  end
+  return false
+end
+
+local function createProject(ctx, project)
+  -- Rex limits retry keys to 128 bytes, even for multibyte names and long paths.
+  local key = 0
+  for i = 1, #project.path do key = (key * 131 + project.path:byte(i)) % 4294967296 end
+  local request = {
+    label = project.name,
+    idempotency_key = "zana:open:" .. key,
+    initial_windows = {{
+      window_label = project.name,
+      layout = rex.layout.block{ flavor = terminal .. ".shell", options = { cwd = project.path } },
+    }},
+  }
+  for attempt = 1, 4 do
+    local created = assert(rex.call("session.create", request))
+    if sessionExists(created.session_id) then
+      local first = created.initial_windows[1]
+      if terminalDirectory(created.session_id, first.block_ids[1]) ~= project.path then
+        error("Rex did not open the selected project directory.", 0)
+      end
+      rex.client.queue("session.select", { session_id = created.session_id, window_id = first.window_id })
+      return
+    end
+    -- Rex can replay a successful response even after that session was closed.
+    if attempt == 4 then error("Rex keeps returning closed sessions. Try again later.", 0) end
+    if refreshProject(ctx, project).detail ~= "Open" then error("Project sessions changed. Try again.", 0) end
+    request.idempotency_key = "zana:reopen:" .. created.session_id
+  end
+end
+
+local function pickItem(title, placeholder, rows)
+  local id, why = rex.ui.pick{ title = title, placeholder = placeholder, items = rows }
+  if not id and why ~= "cancelled" then error(why or "Picker unavailable", 0) end
+  return id
+end
+
+rex.action{
+  name = "open_project",
+  title = "Open Project…",
+  category = "Git",
+  keywords = "git repository bookmark session switch",
+  run = function(ctx)
+    local rows, bookmarks = {}, {}
+    for _, project in ipairs(projectSessions(ctx)) do
+      bookmarks[project.name] = project
+      rows[#rows + 1] = {
+        id = project.name, title = project.name, subtitle = project.path, detail = project.detail, icon = "folder",
+      }
+    end
+    if #rows == 0 then error("Bookmark a local Git checkout on this host first.", 0) end
+    local name = pickItem("Open Project", "Filter projects…", rows)
+    if not name then return end
+    local selected = bookmarks[name]
+    local project = refreshProject(ctx, selected)
+    if project.detail == "Current" then return end
+    if project.detail == "Open" and selected.detail == "Open" then return createProject(ctx, project) end
+
+    local id
+    if #project.sessions > 1 then
+      id = pickItem("Choose Session", "Filter sessions…", project.sessions)
+      if not id then return end
+      project = refreshProject(ctx, selected)
+    elseif #project.sessions == 1 then
+      id = project.sessions[1].id
+    end
+    for _, session in ipairs(project.sessions) do
+      if session.id == id then
+        local view = assert(rex.session.view{ session_id = id })
+        rex.client.queue("session.select", { session_id = id, window_id = assert(view.active_window_id) })
+        return
+      end
+    end
+    error("That session is no longer available.", 0)
+  end,
+}
+
 local function worktrees(block)
   local git = assert(rex.exec.session(
     { "git", "worktree", "list", "--porcelain" }, { block = block }))
@@ -91,15 +243,8 @@ rex.action{
       local pane = tabs[row.id]
       row.detail = not pane and "Open" or pane.block_id == ctx.block_id and "Current" or "Switch"
     end
-    local path, why = rex.ui.pick{
-      title = "Open Worktree",
-      placeholder = "Filter branches…",
-      items = rows,
-    }
-    if not path then
-      if why ~= "cancelled" then error(why or "Picker unavailable", 0) end
-      return
-    end
+    local path = pickItem("Open Worktree", "Filter branches…", rows)
+    if not path then return end
 
     local fresh = worktrees(ctx.block_id)
     for _, row in ipairs(fresh) do
