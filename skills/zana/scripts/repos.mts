@@ -11,6 +11,7 @@ type Repository =
   | { provider: "azure-devops"; organization: string; project: string; repo: string; url: string }
 
 class InputError extends Error {}
+class OutsideWorktree extends InputError {}
 
 type Bound = { name: string; path: string } | { name: string; path: string; remote: string; url: string }
 type Bookmark = { name: string; url: string } | Bound
@@ -53,11 +54,19 @@ function inspect(url: string): Repository {
 }
 
 function gitIn(folder: string) {
-  const env = { ...process.env }
-  for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"]) delete env[key]
+  const env: NodeJS.ProcessEnv = { ...process.env, LC_ALL: "C" }
+  for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"]) {
+    delete env[key]
+  }
   return (args: string[], fallback?: string) => {
     const result = spawnSync("git", args, { cwd: folder, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
     if (fallback && result.status === 1 && !result.stdout && !result.stderr) return fallback
+    // Git also exits 128 for unreadable or broken checkouts. Only a definite miss is safe to skip.
+    if (args[0] === "rev-parse" && result.status === 128 && (
+      result.stderr === "fatal: not a git repository (or any of the parent directories): .git\n" ||
+      result.stderr.startsWith("fatal: not a git repository (or any parent up to mount point ") ||
+      result.stderr === "fatal: this operation must be run in a work tree\n"
+    )) throw new OutsideWorktree("Expected a Git working tree.")
     if (result.status !== 0) throw new InputError("Check the Git checkout and its remote configuration.")
     return result.stdout.replace(/\n$/, "")
   }
@@ -91,13 +100,15 @@ function checkout(folder: string) {
 function commonDirectory(folder: string) {
   try {
     return checkout(folder).common
-  } catch {
-    return undefined
+  } catch (error) {
+    if (error instanceof OutsideWorktree) return undefined
+    throw error
   }
 }
 
 function binding(name: string, folder: string, remote?: string): { entry: Bound; common: string } {
-  const path = realpathSync(folder)
+  if (!folder) throw new InputError("Provide a Git checkout root.")
+  const path = realpathSync.native(folder)
   const { root, common } = checkout(path)
   if (path !== root) throw new InputError("Bookmark the root of a Git checkout.")
   const remotes = gitIn(path)(["remote"]).split("\n").filter(Boolean)
@@ -191,7 +202,8 @@ function save(entry: Bookmark, common?: string): void {
     const index = prior.findIndex(item => item.name === entry.name)
     const same = prior[index]
     if (isDeepStrictEqual(same, entry)) return
-    if (common && prior.some(item => "path" in item && commonDirectory(item.path) === common)) {
+    if (common && prior.some(item => "path" in item && lstatSync(item.path, { throwIfNoEntry: false }) &&
+        commonDirectory(item.path) === common)) {
       throw new InputError("This repository already has a bookmark.")
     }
     if (same && "url" in same && "url" in entry && same.url === entry.url && !("path" in entry)) return

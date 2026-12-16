@@ -34,6 +34,35 @@ function fixture(t: TestContext) {
 const github = "git@github.com:sample/app.git"
 const azure = "https://dev.azure.com/sample/R%20D/_git/app"
 
+test("Git discovery ignores the caller's ceiling and distinguishes a failed lookup from a nonrepository", t => {
+  const { home, env, git, run } = fixture(t)
+  const path = join(home, "app")
+  const src = join(path, "src")
+  git("init", "-q", path)
+  git("init", "--bare", "-q", "bare")
+  mkdirSync(src)
+  run(["bind", "App", path])
+  Object.assign(env, { GIT_CEILING_DIRECTORIES: path })
+  assert.deepEqual(run(["projects", home, "bare", src]), [{ name: "App", path, matches: [2] }])
+  writeFileSync(join(src, ".git"), "gitdir: missing\n")
+  run(["projects", src], "", 1)
+  run(["projects", join(home, "gone")], "", 1)
+})
+
+test("bind follows filesystem components instead of collapsing an invalid path to the current repo", t => {
+  const { home, file, git, run } = fixture(t)
+  git("init", "-q", ".")
+  git("init", "-q", "other")
+  mkdirSync(join(home, "other/src"))
+  symlinkSync(join(home, "other/src"), join(home, "link"))
+  for (const target of ["", "missing/.."]) {
+    run(["bind", "App", target], "", 1)
+    assert.ok(!existsSync(file))
+  }
+  run(["bind", "App", "link/.."])
+  assert.equal(run(["resolve", "App"]), `${join(home, "other")}\n`)
+})
+
 test("one bookmark resolves the checkout and identifies its linked worktrees, not nested repositories", t => {
   const { home, git, file, run } = fixture(t)
   const root = join(home, "my app")

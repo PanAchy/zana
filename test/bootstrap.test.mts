@@ -131,6 +131,31 @@ for (const shell of ["bash", "zsh"]) {
     assert.equal(interactive("cd sample"), "custom")
     writeFileSync(local, "alias cd='echo alias'\n")
     assert.equal(interactive("alias cd >/dev/null && ! typeset -f cd >/dev/null && echo preserved"), "preserved")
+    rmSync(local)
+
+    const old = file("legacy")
+    mkdirSync(old)
+    writeFileSync(file(".config/mise/config.toml"), '[tools]\nnode = "24.1.0"\n')
+    writeFileSync(join(old, "mise.toml"), '[tools]\nnode = "20.0.0"\n')
+    run(home, "mise", "trust", ".config/mise/config.toml")
+    run(old, "mise", "trust", "mise.toml")
+    for (const [version, binary] of [["24.1.0", process.execPath], ["20.0.0", "/usr/bin/false"]] as const) {
+      const bin = file(`.local/share/mise/installs/node/${version}/bin`)
+      mkdirSync(bin, { recursive: true })
+      symlinkSync(binary, join(bin, "node"))
+    }
+    const mise = run(home, "/bin/sh", "-c", "command -v mise").trim()
+    symlinkSync(mise, file("bin/mise"))
+    assert.equal(interactive(`
+      cd "$HOME/legacy" || exit 9
+      legacy_node=$(mise which node) || exit 10
+      test "$(command -v node)" = "$legacy_node" || exit 11
+      command node --version >/dev/null && exit 11
+      cd sample || exit 12
+      pwd
+      cd - >/dev/null || exit 13
+      test "$(command -v node)" = "$legacy_node" || exit 14
+    `), checkout)
   })
 }
 
