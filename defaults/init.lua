@@ -38,12 +38,13 @@ local function projectCatalog(ctx, directories)
 end
 
 local function projectSessions(ctx)
-  local directories, owners = {}, {}
+  local directories, owners, existing = {}, {}, {}
   local host = assert(rex.call("server.status")).host_id
   if not host then error("Rex couldn't identify the project host.", 0) end
   -- Read every session without joining it or taking ownership of its panes.
   local sessions = assert(rex.call("session.attach_all", { event_scope = "session" }))
   for _, session in ipairs(sessions.sessions or {}) do
+    existing[session.session_id] = true
     local panes = assert(rex.session.list_blocks{ session_id = session.session_id })
     for _, pane in ipairs(panes.blocks or {}) do
       if pane.placement == "placed" and pane.creator_name == terminal and pane.host_id == host then
@@ -59,6 +60,7 @@ local function projectSessions(ctx)
   local projects = projectCatalog(ctx, directories)
   for _, project in ipairs(projects) do
     local seen = {}
+    project.existing = existing
     project.sessions = {}
     for _, index in ipairs(project.matches) do
       local session = assert(owners[index + 1])
@@ -102,7 +104,7 @@ local function createProject(ctx, project)
   }
   for attempt = 1, 4 do
     local created = assert(rex.call("session.create", request))
-    if sessionExists(created.session_id) then
+    if not project.existing[created.session_id] and sessionExists(created.session_id) then
       local first = created.initial_windows[1]
       if terminalDirectory(created.session_id, first.block_ids[1]) ~= project.path then
         error("Rex did not open the selected project directory.", 0)
@@ -110,9 +112,10 @@ local function createProject(ctx, project)
       rex.client.queue("session.select", { session_id = created.session_id, window_id = first.window_id })
       return
     end
-    -- Rex can replay a successful response even after that session was closed.
-    if attempt == 4 then error("Rex keeps returning closed sessions. Try again later.", 0) end
-    if refreshProject(ctx, project).detail ~= "Open" then error("Project sessions changed. Try again.", 0) end
+    -- Rex can replay a cached result after the session closed or moved to another project.
+    if attempt == 4 then error("Rex keeps returning stale sessions. Try again later.", 0) end
+    project = refreshProject(ctx, project)
+    if project.detail ~= "Open" then error("Project sessions changed. Try again.", 0) end
     request.idempotency_key = "zana:reopen:" .. created.session_id
   end
 end

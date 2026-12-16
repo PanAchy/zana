@@ -106,6 +106,20 @@ async function fixture(t: TestContext) {
 
 const skip = process.env.ZANA_TEST_REX !== "1"
 
+test("an inconclusive pane lookup cannot create a duplicate project session", { skip }, async t => {
+  const { file, git, active, sessions, create, pick, bind } = await fixture(t)
+  const root = file("app")
+  const src = file("app/src")
+  git("init", "-q", root)
+  mkdirSync(src)
+  bind("App", root)
+  const id = create("Existing", src)
+  await active(id)
+  writeFileSync(join(src, ".git"), "gitdir: missing\n")
+  assert.throws(() => pick(id, ["App"]), /[Cc]heck.*Git/)
+  assert.deepEqual(sessions(), [id])
+})
+
 test("Open Project selects a new session once and restores its last worktree tab by identity", { skip }, async t => {
   const { file, git, rex, active, sessions, create, pick, bind } = await fixture(t)
   const root = file("Sample project")
@@ -179,6 +193,29 @@ test("a vanished Switch target requires an explicit Open, even during the retry 
     assert.ok(next && next !== first)
     assert.deepEqual(events, [{ App: "Open" }, ["session.select", next, (await active(next)).window]])
   }
+})
+
+test("a cached session now working elsewhere is preserved when reopening the project", { skip }, async t => {
+  const { file, git, active, sessions, rex, pick, bind } = await fixture(t)
+  const root = file("app")
+  const elsewhere = file("other")
+  git("init", "-q", root)
+  git("init", "-q", elsewhere)
+  bind("App", root)
+  pick(undefined, ["App"])
+  const first = sessions()[0]!
+  const initial = await active(first)
+  rex("window", "new", "-s", first, "other", "-c", elsewhere, "--json")
+  rex("window", "close", "-s", first, initial.window)
+  const current = await active(first)
+  assert.equal(current.cwd, elsewhere)
+  const events = pick(first, ["App"])
+  const next = sessions()[1]!
+  assert.ok(next && next !== first)
+  assert.deepEqual(await active(first), current)
+  const opened = await active(next)
+  assert.equal(opened.cwd, root)
+  assert.deepEqual(events, [{ App: "Open" }, ["session.select", next, opened.window]])
 })
 
 test("a multibyte bookmark opens from the local picker before any session exists", { skip }, async t => {
