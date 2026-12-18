@@ -10,6 +10,27 @@ rex.action{
 rex.bind("cmd+j", "find_task")
 
 local terminal = "com.superlogical.terminal"
+local windows = package.config:sub(1, 1) == "\\"
+
+local function homeDirectory()
+  if windows then return os.getenv("USERPROFILE") or os.getenv("HOME") end
+  return os.getenv("HOME")
+end
+
+local function normalizePath(path)
+  local normalized = path:gsub("\\", "/"):gsub("[\r\n]+$", ""):gsub("/+$", "")
+  if windows then normalized = normalized:lower() end
+  return normalized
+end
+
+local function samePath(a, b)
+  return a ~= nil and b ~= nil and normalizePath(a) == normalizePath(b)
+end
+
+local function hostPath(path)
+  if windows then return (path:gsub("/", "\\")) end
+  return path
+end
 
 local function terminalDirectory(session, block)
   local process = assert(rex.call(terminal .. ".process", { session_id = session, block_id = block }))
@@ -17,6 +38,21 @@ local function terminalDirectory(session, block)
   local cwd = process.foreground and process.foreground.cwd or process.child and process.child.cwd
   if not cwd then error("Rex couldn't read a terminal directory. Try again.", 0) end
   return cwd
+end
+
+local function waitForDirectory(session, block, expected)
+  for attempt = 1, 40 do
+    local process = rex.call(terminal .. ".process", { session_id = session, block_id = block })
+    if process then
+      if process.last_exit then return false end
+      local cwd = process.foreground and process.foreground.cwd or process.child and process.child.cwd
+      if cwd then return samePath(cwd, expected) end
+    end
+    if attempt < 40 then
+      assert(rex.exec({ "node", "-e", "setTimeout(function () {}, 100)" }, { timeout = 5 }))
+    end
+  end
+  return false
 end
 
 local function projectCatalog(ctx, directories)
@@ -27,7 +63,7 @@ local function projectCatalog(ctx, directories)
     -- With no block or cwd, Rex starts in the session host's home.
     result = assert(rex.exec.session(argv))
   elseif not ctx.server then
-    result = assert(rex.exec(argv, { cwd = assert(os.getenv("HOME")), timeout = 10 }))
+    result = assert(rex.exec(argv, { cwd = assert(homeDirectory()), timeout = 10 }))
   else
     error("Focus a session on the project host.", 0)
   end
@@ -106,7 +142,7 @@ local function createProject(ctx, project)
     local created = assert(rex.call("session.create", request))
     if not project.existing[created.session_id] and sessionExists(created.session_id) then
       local first = created.initial_windows[1]
-      if terminalDirectory(created.session_id, first.block_ids[1]) ~= project.path then
+      if not waitForDirectory(created.session_id, first.block_ids[1], project.path) then
         error("Rex did not open the selected project directory.", 0)
       end
       rex.client.queue("session.select", { session_id = created.session_id, window_id = first.window_id })
@@ -180,7 +216,7 @@ local function worktrees(block)
       branch = "Detached at " .. record:match("\nHEAD (%x+)"):sub(1, 8)
     end
     if path and branch and not record:find("\nprunable", 1, true) then
-      rows[#rows + 1] = { id = path, title = branch, subtitle = path, icon = "branch" }
+      rows[#rows + 1] = { id = hostPath(path), title = branch, subtitle = path, icon = "branch" }
     end
   end
   if #rows == 0 then error("No Git worktrees found.", 0) end
@@ -193,14 +229,20 @@ local function checkoutFor(rows, pane)
   if not cwd then return end
 
   local nested = false
+  local current = normalizePath(cwd)
   for _, row in ipairs(rows) do
-    if cwd == row.id then return cwd end
-    if cwd:sub(1, #row.id + 1) == row.id .. "/" then nested = true end
+    if samePath(cwd, row.id) then return row.id end
+    local path = normalizePath(row.id)
+    if current:sub(1, #path + 1) == path .. "/" then nested = true end
   end
   if nested then
     -- A subdirectory may belong to a submodule or an independent repository.
     local root = rex.exec.session({ "git", "rev-parse", "--show-toplevel" }, { block = pane.block_id })
-    if root and root.ok and not root.truncated then return root.output end
+    if root and root.ok and not root.truncated then
+      for _, row in ipairs(rows) do
+        if samePath(root.output, row.id) then return row.id end
+      end
+    end
   end
 end
 
@@ -228,8 +270,10 @@ local function openTab(ctx, row)
     layout = rex.layout.block{ flavor = terminal .. ".shell", options = { cwd = row.id } },
   })
   local block = window.block_ids[1]
-  local opened = assert(rex.exec.session({ "pwd", "-P" }, { block = block }))
-  if not opened.ok or opened.output ~= row.id then error("Rex did not open the selected directory.", 0) end
+  local opened = assert(rex.exec.session({ "node", "-p", "process.cwd()" }, { block = block }))
+  if not opened.ok or not samePath(opened.output, row.id) then
+    error("Rex did not open the selected directory.", 0)
+  end
   showTab(ctx, block, window.window_id)
 end
 
