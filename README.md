@@ -14,6 +14,7 @@ Give an agent with terminal access this prompt:
 - [Zsh](defaults/zshrc) and [Bash](defaults/bashrc) with completions and a Starship prompt. Put machine-specific additions in `~/.zshrc.local` or `~/.bashrc.local`.
 - OpenCode terminal preferences with native permission prompts.
 - One set of Git bookmarks for both shells and the [native Rex command palette](defaults/init.lua).
+- On Linux, a personal Rex server that [your own Tailscale devices can reach](defaults/rex-tailscale.conf) after every restart. Without Tailscale, Rex still works on the machine itself.
 
 The starter copies [missing preferences](mise.toml) once. Your edits stay local unless you enable [private settings sync](skills/zana/references/sync.md) in a separate Git history.
 

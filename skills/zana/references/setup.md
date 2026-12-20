@@ -42,6 +42,12 @@ Start a fresh interactive login session of the shell the profile configures (e.g
 
 Offer [Rex](https://www.superlogical.com/rex/docs/installation) or its [Linux server](https://www.superlogical.com/rex/docs/linux/installation) separately. Follow the vendor instructions with approval. Verify Superlogical Rex with `rex version` and `rex --autostart=false config check`. On Windows, the Rex config lives at `%AppData%\rex\init.lua`; the rest of the profile is macOS and Linux only. With permission, reload the correct local server. If the starter actions are installed and the client supports native pickers, check **Find Task…** and **Open Worktree…** in the command palette from a Git checkout.
 
+On Linux the profile turns on Rex's Tailscale link at every server start, so the user's other devices can reach it. Say so before seeding. It applies to a personal server set up with `rex server install` or the Linux package, and admits only the Tailscale account that owns the node. To keep Rex local, delete `~/.config/systemd/user/rex.service.d/tailscale.conf`.
+
+- Run `systemctl --user daemon-reload`. The link starts with the next server start. Restarting now ends every open session, so ask first, or run `rex server tailscale on` until then.
+- The first time, `rex server status` shows a sign-in link for the user to open.
+- On Windows use `rex server install -- --tailscale`. On macOS `rex server tailscale on` lasts until the server stops.
+
 For [bound bookmarks](repositories.md#bookmark), test `cd <name>` from a fresh shell outside the checkout. Compare `pwd -P` with the helper's `resolve` result. Existing `cd` aliases, functions and real directories take priority. On a machine with older defaults, review and merge the shell startup, `projects.sh`, `repos.mts` and Rex `init.lua` changes together with permission. The helper runs on each checkout host; test **Open Project…** there with a connected Rex client.
 
 Offer [skill links](#link-skills). For requested projects, continue to [repositories](repositories.md#verify-the-destination) even if links are declined. Defer inaccessible projects individually. Skip projects for tools only.

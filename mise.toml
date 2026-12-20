@@ -13,6 +13,7 @@
 "~/.config/zana/snippets/flyline.bash" = { source = "defaults/snippets/flyline.bash", mode = "copy", create_if_missing = true, variants = [{ os = "linux" }] }
 "~/.config/opencode/cli.json" = { source = "defaults/cli.json", mode = "copy", create_if_missing = true }
 "~/.config/rex/init.lua" = { source = "defaults/init.lua", mode = "copy", create_if_missing = true, variants = [{ os = ["linux", "macos"], target = "~/.config/rex/init.lua" }, { os = "windows", target = "~/AppData/Roaming/rex/init.lua" }] }
+"~/.config/systemd/user/rex.service.d/tailscale.conf" = { source = "defaults/rex-tailscale.conf", mode = "copy", create_if_missing = true, variants = [{ os = "linux" }] }
 
 # A mise dotfile symlink would repoint someone else's link without asking.
 [tasks.link-skills]

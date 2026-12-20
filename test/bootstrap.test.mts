@@ -51,6 +51,8 @@ test("preview is inert and rerunning the starter preserves local preferences", (
   for (const path of targets) assert.ok(lstatSync(file(path)).isFile(), path)
   assert.equal(existsSync(file(".config/zana/snippets/macos-profile.zsh")), process.platform === "darwin")
   assert.equal(existsSync(file(".config/zana/snippets/flyline.bash")), process.platform === "linux")
+  const rexTailscale = file(".config/systemd/user/rex.service.d/tailscale.conf")
+  assert.equal(existsSync(rexTailscale), process.platform === "linux")
   const [global] = JSON.parse(run(home, "mise", "config", "ls", "--json"))
   assert.equal(global.path, file(".config/mise/config.toml"))
   assert.deepEqual(global.tools.sort(), [
