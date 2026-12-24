@@ -61,6 +61,7 @@ test("preview is inert and rerunning the starter preserves local preferences", (
     "npm:@jmrp.io/libgen-mcp", "npm:@openai/codex", "npm:opencode-drive",
     "npm:wrangler", "opencode", "python", "ruff", "starship", "uv",
   ])
+  assert.deepEqual(JSON.parse(run(home, "mise", "settings", "get", "lockfile_platforms")), ["linux-x64"])
   const globalConfig = readFileSync(file(".config/mise/config.toml"), "utf8")
   for (const pkg of ["git-lfs", "zsh", "zsh-autosuggestions", "zsh-syntax-highlighting"]) {
     assert.match(globalConfig, new RegExp(`"apt:${pkg}"`), `apt:${pkg}`)

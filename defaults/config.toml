@@ -1,6 +1,9 @@
 [settings]
 tool_update.global_auto = true
 minimum_release_age = "0s"
+# A global mise.lock otherwise covers seven platforms, and upgrades download every build to verify it.
+# mise always adds the current platform, so Macs still lock their own.
+lockfile_platforms = ["linux-x64"]
 
 [settings.upgrade]
 auto_prune = true
