@@ -40,8 +40,6 @@ Setup can link the [bundled skills](skills/) into `~/.agents/skills/`. OpenCode 
 - “Open my app in Rex.”
 - “Check CI on this PR using the right account.”
 - “Help me restore my private mise settings.”
-- “Grill me on this design.”
-- “Show me how a request moves through this app.”
 
 Adding a bookmark doesn't clone a project. Opening a project doesn't change its branch or start work. The agent performs these actions using native tools; Zana runs no background agent.
 
@@ -61,6 +59,4 @@ With Rex installed, run `ZANA_TEST_REX=1 node --test test/rex-projects.test.mts`
 
 ### Updating bundled skills
 
-Each directory under [`skills/`](skills/) is a default. Git preserves the exact versions you use. [`.skill-lock.json`](.skill-lock.json) records the public commits and folder hashes that the imported skills were adapted from. Keep it in this repo, separate from your personal lock.
-
-Compare upstream changes against the locked commit in a disposable checkout. Preserve local adaptations and update the lockfile when you merge changes here. Running a global updater against live links can replace them with upstream copies.
+Edit the bundled skills in [`skills/`](skills/) and commit changes here. Running a global updater against live links can replace them with upstream copies.
