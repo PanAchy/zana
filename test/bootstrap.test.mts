@@ -41,7 +41,7 @@ test("preview is inert and rerunning the starter preserves local preferences", (
   const seed = (...args: string[]) => run(project, "mise", "bootstrap", "--only", "dotfiles", ...args)
   const targets = [
     ".zprofile", ".zshrc", ".bash_profile", ".bashrc", ".config/starship.toml",
-    ".config/git/ignore", ".config/git/config", ".config/opencode/cli.json",
+    ".config/git/ignore", ".config/git/config", ".config/opencode/cli.json", ".config/opencode/opencode.jsonc",
     ".config/mise/config.toml", ".config/rex/init.lua", ".config/zana/repos.mts",
     ".config/zana/snippets/projects.sh",
   ]

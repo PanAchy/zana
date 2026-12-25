@@ -12,6 +12,7 @@
 "~/.config/zana/snippets/macos-profile.zsh" = { source = "defaults/snippets/macos-profile.zsh", mode = "copy", create_if_missing = true, variants = [{ os = "macos" }] }
 "~/.config/zana/snippets/flyline.bash" = { source = "defaults/snippets/flyline.bash", mode = "copy", create_if_missing = true, variants = [{ os = "linux" }] }
 "~/.config/opencode/cli.json" = { source = "defaults/cli.json", mode = "copy", create_if_missing = true }
+"~/.config/opencode/opencode.jsonc" = { source = "defaults/opencode.jsonc", mode = "copy", create_if_missing = true }
 "~/.config/rex/init.lua" = { source = "defaults/init.lua", mode = "copy", create_if_missing = true, variants = [{ os = ["linux", "macos"], target = "~/.config/rex/init.lua" }, { os = "windows", target = "~/AppData/Roaming/rex/init.lua" }] }
 "~/.config/systemd/user/rex.service.d/tailscale.conf" = { source = "defaults/rex-tailscale.conf", mode = "copy", create_if_missing = true, variants = [{ os = "linux" }] }
 
