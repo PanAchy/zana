@@ -40,10 +40,15 @@ lsd = "latest"
 "pacman:zsh-autosuggestions" = { os = "linux" }
 "pacman:zsh-syntax-highlighting" = { os = "linux" }
 "aur:flyline" = { os = "linux" }
+"winget:Microsoft.PowerShell" = { os = "windows" }
 
 [tasks.bootstrap]
 run = [
   "git lfs install --skip-repo",
   "mise completion zsh --install",
   "mise completion bash --install",
+]
+run_windows = [
+  "git lfs install --skip-repo",
+  "mise completion powershell --install",
 ]

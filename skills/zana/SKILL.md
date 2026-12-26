@@ -1,6 +1,6 @@
 ---
 name: zana
-description: Use when the user wants to set up or troubleshoot a Mac or Linux development environment with Zana, install skills, restore or sync mise settings, bookmark or open repositories, find a Rex workspace, or choose the GitHub or Azure DevOps account for issues, PRs or CI.
+description: Use when the user wants to set up or troubleshoot a Mac, Linux or Windows development environment with Zana, install skills, restore or sync mise settings, bookmark or open repositories, find a Rex workspace, or choose the GitHub or Azure DevOps account for issues, PRs or CI.
 ---
 
 # Zana

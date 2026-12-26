@@ -1,17 +1,34 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import {
-  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync,
+  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
 
+const windows = process.platform === "win32"
+
+function linkDir(target: string, path: string) {
+  symlinkSync(target, path, windows ? "junction" : "dir")
+}
+
 function fixture(t: TestContext) {
   const home = mkdtempSync(join(realpathSync(tmpdir()), "bookmarks-"))
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const directory = join(home, ".config/zana")
-  const env = { HOME: home, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" }
+  const env: NodeJS.ProcessEnv = { HOME: home, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" }
+  if (windows) {
+    env.USERPROFILE = home
+    env.SystemRoot = process.env.SystemRoot
+    env.ComSpec = process.env.ComSpec
+    env.PATHEXT = process.env.PATHEXT
+    env.TEMP = home
+    env.TMP = home
+    env.APPDATA = join(home, "AppData/Roaming")
+    env.LOCALAPPDATA = join(home, "AppData/Local")
+  }
   function run(args: string[], input = "", expected = 0) {
     const helper = join(import.meta.dirname, "../skills/zana/scripts/repos.mts")
     const result = spawnSync(process.execPath, [helper, ...args], {
@@ -54,7 +71,7 @@ test("bind follows filesystem components instead of collapsing an invalid path t
   git("init", "-q", ".")
   git("init", "-q", "other")
   mkdirSync(join(home, "other/src"))
-  symlinkSync(join(home, "other/src"), join(home, "link"))
+  linkDir(join(home, "other/src"), join(home, "link"))
   for (const target of ["", "missing/.."]) {
     run(["bind", "App", target], "", 1)
     assert.ok(!existsSync(file))
@@ -73,7 +90,7 @@ test("one bookmark resolves the checkout and identifies its linked worktrees, no
   git("-C", root, "worktree", "add", "-qb", "topic", linked)
   git("init", "-q", nested)
   mkdirSync(join(linked, "src"))
-  symlinkSync(root, join(home, "alias"))
+  linkDir(root, join(home, "alias"))
   run(["bind", "Sample", "alias"])
   assert.deepEqual(run(["list"]), [{ name: "Sample", path: root }])
   assert.equal(run(["resolve", "sample"]), `${root}\n`)
@@ -101,7 +118,7 @@ test("only checkout roots can be bound, and stale targets stay out of navigation
     assert.ok(!existsSync(file))
   }
   run(["bind", "App", "app"])
-  rmSync(join(home, "app/.git"), { recursive: true })
+  rmSync(join(home, "app/.git"), { recursive: true, force: true })
   run(["resolve", "App"], "", 1)
   assert.deepEqual(run(["projects"]), [])
   assert.equal(run(["list"]).length, 1)
@@ -225,7 +242,7 @@ test("same repo name on different providers, exact retries and conflicting alias
   run(["add", "Other app"], azure)
   const saved = readFileSync(file)
   assert.deepEqual(run(["list"]), [{ name: "App", url: github }, { name: "Other app", url: azure }])
-  assert.equal(lstatSync(file).mode & 0o777, 0o600)
+  if (!windows) assert.equal(lstatSync(file).mode & 0o777, 0o600)
   run(["add", "App"], github)
   run(["add", "app"], "https://github.com/sample/another", 1)
   run(["add", "Another"], "https://github.com/Sample/app", 1)
@@ -255,10 +272,12 @@ test("a linked catalog never redirects a read or write", t => {
   const { directory, file, run } = fixture(t)
   mkdirSync(directory, { recursive: true })
   writeFileSync(`${file}.elsewhere`, "[]")
-  symlinkSync(`${file}.elsewhere`, file)
+  if (windows) linkSync(`${file}.elsewhere`, file)
+  else symlinkSync(`${file}.elsewhere`, file)
   run(["list"], "", 1)
   run(["add", "App"], github, 1)
-  assert.ok(lstatSync(file).isSymbolicLink())
+  if (windows) assert.equal(lstatSync(file).nlink, 2)
+  else assert.ok(lstatSync(file).isSymbolicLink())
   assert.equal(readFileSync(`${file}.elsewhere`, "utf8"), "[]")
 })
 

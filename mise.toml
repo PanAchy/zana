@@ -1,66 +1,24 @@
 [dotfiles]
 "~/.config/mise/config.toml" = { source = "defaults/config.toml", mode = "template", create_if_missing = true }
-"~/.zprofile" = { source = "defaults/zprofile", mode = "copy", create_if_missing = true }
-"~/.zshrc" = { source = "defaults/zshrc", mode = "copy", create_if_missing = true }
-"~/.bash_profile" = { source = "defaults/bash_profile", mode = "copy", create_if_missing = true }
-"~/.bashrc" = { source = "defaults/bashrc", mode = "copy", create_if_missing = true }
+"~/.zprofile" = { source = "defaults/zprofile", mode = "copy", create_if_missing = true, variants = [{ os = ["linux", "macos"] }] }
+"~/.zshrc" = { source = "defaults/zshrc", mode = "copy", create_if_missing = true, variants = [{ os = ["linux", "macos"] }] }
+"~/.bash_profile" = { source = "defaults/bash_profile", mode = "copy", create_if_missing = true, variants = [{ os = ["linux", "macos"] }] }
+"~/.bashrc" = { source = "defaults/bashrc", mode = "copy", create_if_missing = true, variants = [{ os = ["linux", "macos"] }] }
 "~/.config/starship.toml" = { source = "defaults/starship.toml", mode = "copy", create_if_missing = true }
 "~/.config/git/ignore" = { source = "defaults/ignore", mode = "copy", create_if_missing = true }
 "~/.config/git/config" = { source = "defaults/gitconfig", mode = "copy", create_if_missing = true }
 "~/.config/zana/repos.mts" = { source = "skills/zana/scripts/repos.mts", mode = "copy", create_if_missing = true }
-"~/.config/zana/snippets/projects.sh" = { source = "defaults/snippets/projects.sh", mode = "copy", create_if_missing = true }
+"~/.config/zana/snippets/projects.sh" = { source = "defaults/snippets/projects.sh", mode = "copy", create_if_missing = true, variants = [{ os = ["linux", "macos"] }] }
+"~/.config/zana/snippets/projects.ps1" = { source = "defaults/snippets/projects.ps1", mode = "copy", create_if_missing = true, variants = [{ os = "windows" }] }
 "~/.config/zana/snippets/macos-profile.zsh" = { source = "defaults/snippets/macos-profile.zsh", mode = "copy", create_if_missing = true, variants = [{ os = "macos" }] }
 "~/.config/zana/snippets/flyline.bash" = { source = "defaults/snippets/flyline.bash", mode = "copy", create_if_missing = true, variants = [{ os = "linux" }] }
 "~/.config/opencode/cli.json" = { source = "defaults/cli.json", mode = "copy", create_if_missing = true }
 "~/.config/opencode/opencode.jsonc" = { source = "defaults/opencode.jsonc", mode = "copy", create_if_missing = true }
 "~/.config/rex/init.lua" = { source = "defaults/init.lua", mode = "copy", create_if_missing = true, variants = [{ os = ["linux", "macos"], target = "~/.config/rex/init.lua" }, { os = "windows", target = "~/AppData/Roaming/rex/init.lua" }] }
 "~/.config/systemd/user/rex.service.d/tailscale.conf" = { source = "defaults/rex-tailscale.conf", mode = "copy", create_if_missing = true, variants = [{ os = "linux" }] }
+"powershell-profile" = { source = "defaults/profile.ps1", mode = "copy", create_if_missing = true, variants = [{ os = "windows", target = "{% if env.OneDrive %}{{ env.OneDrive }}/Documents{% elif env.OneDriveConsumer %}{{ env.OneDriveConsumer }}/Documents{% else %}~/Documents{% endif %}/PowerShell/profile.ps1" }] }
 
 # A mise dotfile symlink would repoint someone else's link without asking.
 [tasks.link-skills]
 description = "Link the checkout's skills without applying the starter profile"
-run = '''
-set -eu
-root="$MISE_CONFIG_ROOT/skills"
-dest="$HOME/.agents/skills"
-if [ ! -d "$root" ] || [ -L "$root" ]; then
-  echo "Expected a local skills directory: $root" >&2
-  exit 1
-fi
-for parent in "$HOME/.agents" "$dest"; do
-  if [ -L "$parent" ] || { [ -e "$parent" ] && [ ! -d "$parent" ]; }; then
-    echo "Expected a real directory: $parent" >&2
-    exit 1
-  fi
-done
-
-set --
-for src in "$root"/*; do
-  if [ -L "$src" ]; then
-    echo "Expected a local skill directory: $src" >&2
-    exit 1
-  fi
-  [ -d "$src" ] || continue
-  if [ -L "$src/SKILL.md" ] || [ ! -f "$src/SKILL.md" ]; then
-    echo "Expected a local SKILL.md: $src" >&2
-    exit 1
-  fi
-  target="$dest/${src##*/}"
-  if [ -e "$target.md" ] || [ -L "$target.md" ]; then
-    echo "Skill already exists: $target.md" >&2
-    exit 1
-  fi
-  if [ -L "$target" ] && [ "$target" -ef "$src" ]; then continue; fi
-  if [ -L "$target" ] || [ -e "$target" ]; then
-    echo "Skill already exists elsewhere: $target" >&2
-    exit 1
-  fi
-  set -- "$@" "$src"
-done
-
-[ "$#" -gt 0 ] || exit 0
-mkdir -p "$dest"
-for src do
-  ln -s "$src" "$dest/"
-done
-'''
+run = "node skills/zana/scripts/link-skills.mts"

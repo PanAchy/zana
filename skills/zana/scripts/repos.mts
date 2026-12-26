@@ -3,7 +3,7 @@ import {
   closeSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync,
 } from "node:fs"
 import { homedir } from "node:os"
-import { isAbsolute, join } from "node:path"
+import { dirname, isAbsolute, join, parse, sep } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 
 type Repository =
@@ -106,9 +106,29 @@ function commonDirectory(folder: string) {
   }
 }
 
+// Resolve one component at a time, as POSIX realpath does. Windows collapses "missing/.."
+// lexically before resolving, which would accept a path that does not exist.
+function realPath(folder: string): string {
+  const absolute = isAbsolute(folder) ? folder : `${process.cwd()}${sep}${folder}`
+  const { root } = parse(absolute)
+  const separator = process.platform === "win32" ? /[\\/]+/ : /\/+/
+  let current = realpathSync.native(root)
+  for (const part of absolute.slice(root.length).split(separator)) {
+    if (!part || part === ".") continue
+    if (part === "..") {
+      current = dirname(current)
+      continue
+    }
+    const next = join(current, part)
+    lstatSync(next)
+    current = realpathSync.native(next)
+  }
+  return current
+}
+
 function binding(name: string, folder: string, remote?: string): { entry: Bound; common: string } {
   if (!folder) throw new InputError("Provide a Git checkout root.")
-  const path = realpathSync.native(folder)
+  const path = realPath(folder)
   const { root, common } = checkout(path)
   if (path !== root) throw new InputError("Bookmark the root of a Git checkout.")
   const remotes = gitIn(path)(["remote"]).split("\n").filter(Boolean)
