@@ -27,6 +27,9 @@
   "debug": {
     "devtools": false
   },
+  "experimental": {
+    "terminal-results": true
+  },
   "tabs": {
     "enabled": false,
     "layout": "horizontal",

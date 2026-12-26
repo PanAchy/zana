@@ -13,6 +13,7 @@ Give an agent with terminal access this prompt:
 - [mise](https://mise.jdx.dev/bootstrap.html) manages [tools, packages and updates](defaults/config.toml). Project pins still apply.
 - [Zsh](defaults/zshrc) and [Bash](defaults/bashrc) with completions and a Starship prompt. Put machine-specific additions in `~/.zshrc.local` or `~/.bashrc.local`.
 - OpenCode terminal preferences with native permission prompts, plus its experimental [swarm switch](defaults/opencode.jsonc) so one script can start many agents.
+- OpenCode [result badges](defaults/cli.json) for unread completions and errors in supported terminals. [Rex](defaults/init.lua) can also restore OpenCode Native sessions after a restart.
 - One set of Git bookmarks for both shells and the [native Rex command palette](defaults/init.lua).
 - On Linux, a personal Rex server that [your own Tailscale devices can reach](defaults/rex-tailscale.conf) after every restart. Without Tailscale, Rex still works on the machine itself.
 

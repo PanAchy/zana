@@ -1,3 +1,8 @@
+-- OpenCode Native reports its own executable name for OSC 7577.
+rex.set("resume.trust.opencode-native", {
+  command = { "opencode-native", "--session", rex.match.id { prefix = "ses_" } },
+})
+
 rex.action{
   name = "find_task",
   title = "Find Task…",
