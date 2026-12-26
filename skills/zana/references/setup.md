@@ -50,7 +50,20 @@ On Linux the profile turns on Rex's Tailscale link at every server start, so the
 
 For [bound bookmarks](repositories.md#bookmark), test `cd <name>` from a fresh shell outside the checkout. Compare `pwd -P` with the helper's `resolve` result. Existing `cd` aliases, functions and real directories take priority. On a machine with older defaults, review and merge the shell startup, `projects.sh`, `repos.mts` and Rex `init.lua` changes together with permission. The helper runs on each checkout host; test **Open Project…** there with a connected Rex client.
 
+[Choose the commit address](#choose-the-commit-address) before the first commit on this machine.
+
 Offer [skill links](#link-skills). For requested projects, continue to [repositories](repositories.md#verify-the-destination) even if links are declined. Defer inaccessible projects individually. Skip projects for tools only.
+
+## Choose the commit address
+
+Every commit shows its author's email to anyone who can read the repository, and removing it later means rewriting history. Check `git config --global user.name` and `user.email`, then ask: **Should your commits show your own email or an anonymous one?** Recommend the anonymous one, and keep an anonymous address that is already set.
+
+- On GitHub it is `ID+LOGIN@users.noreply.github.com`, from `gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"'`. Commits still count toward the user's profile.
+- Set the answer with `git config --global user.email ADDRESS`, and ask for the name to show if none is set.
+- Offer [GitHub's email settings](https://github.com/settings/emails): **Keep my email addresses private** and **Block command line pushes that expose my email**. The second refuses a push that would expose it, so turn it on once no unpushed commit carries the old address.
+- Where a repository needs another address, such as one at work or on Azure DevOps, set it only in that checkout with `git config user.email ADDRESS`.
+
+This changes new commits only. Never rewrite existing history as part of setup.
 
 ## Link skills
 
